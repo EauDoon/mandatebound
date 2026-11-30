@@ -369,7 +369,15 @@ test("structural rules of the pinned spec fail closed", () => {
     ["L1 card_id not the payment instrument", { tweak: { l1: (claims) => { claims.card_id = "card-ref-2"; } } }, "VI_L2_MANDATES_INVALID"],
     ["L1 wrong credential type", { tweak: { l1: (claims) => { claims.vct = "https://example.com/other"; } } }, "VI_L1_INVALID"],
     ["more than one mandate pair", {
-      tweak: { l2: (claims, { checkoutDisclosure }) => { claims.delegate_payload.push({ "...": checkoutDisclosure.digest.replace(/^./u, "Z") }); } },
+      tweak: { l2: (claims) => {
+        // Replacing the first character of a random digest can leave it unchanged.
+        // Pick a third distinct reference so this case tests cardinality, not duplication.
+        const used = new Set(claims.delegate_payload.map((entry) => entry["..."]));
+        const extra = ["A", "B", "C"].map((prefix) => prefix + "A".repeat(42))
+          .find((candidate) => !used.has(candidate));
+        assert.ok(extra);
+        claims.delegate_payload.push({ "...": extra });
+      } },
     }, "VI_L2_MANDATES_INVALID"],
   ];
   for (const [name, options, code] of cases) {
