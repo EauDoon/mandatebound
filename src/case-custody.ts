@@ -15,34 +15,40 @@ const pattern = /^\d{4}\.json$/u;
 const staging = /^\.pending-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/u;
 const slot = (n: number) => String(n).padStart(4, "0") + ".json";
 const code = (e: unknown) => (e as NodeJS.ErrnoException | null)?.code;
-const invalid = () => new GovernanceError(false, "Invalid local custody journal.");
+const invalid = (detail = "Malformed revision record.") => new GovernanceError(false, "Invalid local custody journal. " + detail);
 const conflict = () => new GovernanceError(true, "A different revision occupies this head, or the supplied head is stale.");
 const unavailable = () => new StoreError("ALB_STORE_OPEN", "Local custody directory unavailable.");
 
 // The custodian controls this directory and its ancestry. Symlinks and special files
 // are never accepted as journals. Staging debris does not occupy a revision.
 async function slots(directory: string): Promise<number> {
-  if (!(await lstat(directory)).isDirectory()) throw invalid();
+  if (!(await lstat(directory)).isDirectory()) throw invalid("Expected a directory.");
   const names: string[] = [];
   const dir = await opendir(directory);
   for await (const entry of dir) {
     if (staging.test(entry.name)) continue;
-    if (!pattern.test(entry.name) || !entry.isFile() || names.length >= MAX_RECORDS) throw invalid();
+    if (!pattern.test(entry.name) || names.length >= MAX_RECORDS) throw invalid("Unexpected directory contents.");
     names.push(entry.name);
   }
   names.sort();
-  if (names.some((name, i) => name !== slot(i))) throw invalid();
+  if (names.some((name, i) => name !== slot(i))) throw invalid("Missing revision.");
   return names.length;
 }
 
 async function readSlot(directory: string, index: number, remaining: number) {
   const path = join(directory, slot(index));
   const stat = await lstat(path);
-  if (!stat.isFile() || stat.size > Math.min(remaining, MAX_BYTES)) throw invalid();
+  if (!stat.isFile() || stat.size > Math.min(remaining, MAX_BYTES)) throw invalid("Expected a bounded regular revision file.");
   const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const actual = await handle.stat();
-    if (!actual.isFile() || actual.size !== stat.size || actual.dev !== stat.dev || actual.ino !== stat.ino) throw invalid();
+    if (!actual.isFile() || actual.size !== stat.size) throw invalid("Revision file changed during open.");
+    // Windows path-based metadata can lack the identity fields available from
+    // a handle. Check the named entry again and validate the bytes against the
+    // journal digest. Keep the inode comparison on POSIX.
+    if (process.platform === "win32") {
+      if (!(await lstat(path)).isFile()) throw invalid("Revision path changed during open.");
+    } else if (actual.dev !== stat.dev || actual.ino !== stat.ino) throw invalid("Revision identity changed during open.");
     const bytes = Buffer.alloc(stat.size + 1);
     let used = 0;
     while (used < bytes.length) {
@@ -50,11 +56,11 @@ async function readSlot(directory: string, index: number, remaining: number) {
       if (!bytesRead) break;
       used += bytesRead;
     }
-    if (used !== stat.size) throw invalid();
+    if (used !== stat.size) throw invalid("Revision length changed during read.");
     let record: unknown;
     try {
       record = parseStrictJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used)));
-    } catch { throw invalid(); }
+    } catch { throw invalid("Invalid UTF-8 or strict JSON record."); }
     return { record, size: used };
   } finally { await handle.close(); }
 }
