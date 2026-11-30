@@ -1,0 +1,145 @@
+{
+  "release": "2.2.0",
+  "claim": "bounded-evidence-profile",
+  "evidenceProfile": {
+    "id": "ucp-2026-04-08-rest+ap2-mandates-0.2.0",
+    "ucpVersion": "2026-04-08",
+    "ucpTransport": "REST",
+    "ap2Version": "0.2.0"
+  },
+  "disputeProfile": {
+    "id": "ap2-v0.2.0+b4587ac1d055888a73b4b21750973cffba961793",
+    "ap2ReleaseCommit": "b4587ac1d055888a73b4b21750973cffba961793",
+    "mandateProfileId": "ap2-v0.2.0-mandate-chain+b4587ac1d055888a73b4b21750973cffba961793",
+    "receiptReferenceProfile": "sha256-terminal-compact-jws",
+    "operations": [
+      "resolve",
+      "pack",
+      "verify",
+      "render",
+      "batch",
+      "reconcile",
+      "packet"
+    ],
+    "evaluatedConstraints": [
+      "checkout.allowed_merchants",
+      "checkout.line_items",
+      "payment.allowed_payees",
+      "payment.allowed_payment_instruments",
+      "payment.allowed_pisps",
+      "payment.amount_range",
+      "payment.reference"
+    ],
+    "failClosedConstraints": [
+      "payment.agent_recurrence",
+      "payment.budget",
+      "payment.execution_date"
+    ],
+    "revocationEvidence": "imported-reported-state",
+    "builtInNetworkAccess": false,
+    "legalEffect": "not-determined"
+  },
+  "verifiableIntentProfile": {
+    "id": "verifiable-intent-v0.1+356c29635f1c44df7de02edb58699ca9f29bece6",
+    "repository": "agent-intent/verifiable-intent",
+    "commit": "356c29635f1c44df7de02edb58699ca9f29bece6",
+    "specVersion": "0.1",
+    "modes": [
+      "immediate",
+      "autonomous"
+    ],
+    "mandatePairs": 1,
+    "evaluatedConstraints": [
+      "mandate.checkout.allowed_merchants",
+      "mandate.checkout.line_items",
+      "mandate.payment.allowed_payees",
+      "mandate.payment.amount_range",
+      "mandate.payment.reference"
+    ],
+    "networkEnforcedConstraints": [
+      "mandate.payment.agent_recurrence",
+      "mandate.payment.budget",
+      "mandate.payment.recurrence"
+    ],
+    "goldenFixture": "test/fixtures/verifiable-intent-v0.1-reference-sdk-golden.json",
+    "builtInNetworkAccess": false,
+    "legalEffect": "not-determined"
+  },
+  "capabilities": [
+    {
+      "id": "native_evidence_bundle_v1",
+      "status": "supported"
+    },
+    {
+      "id": "mandatebound_casepack_v1",
+      "status": "supported"
+    },
+    {
+      "id": "offline_case_governance_v1",
+      "status": "supported"
+    },
+    {
+      "id": "ucp_2026_04_08_rest_evidence_import",
+      "status": "supported"
+    },
+    {
+      "id": "ap2_0_2_0_mandates_evidence_import",
+      "status": "supported"
+    },
+    {
+      "id": "transaction_lifecycle_correlation",
+      "status": "supported"
+    },
+    {
+      "id": "ap2_0_2_0_dispute_evidence_resolution",
+      "status": "supported"
+    },
+    {
+      "id": "ap2_0_2_0_evidence_pack",
+      "status": "supported"
+    },
+    {
+      "id": "external_evidence_review_v1",
+      "status": "supported"
+    },
+    {
+      "id": "verifiable_intent_0_1_chain_evidence",
+      "status": "supported"
+    },
+    {
+      "id": "ucp_mcp_transport",
+      "status": "deferred"
+    },
+    {
+      "id": "ucp_a2a_transport",
+      "status": "deferred"
+    },
+    {
+      "id": "external_trust_auto_promotion",
+      "status": "unsupported"
+    },
+    {
+      "id": "normative_liability_waterfall",
+      "status": "unsupported"
+    },
+    {
+      "id": "legal_adjudication",
+      "status": "unsupported"
+    }
+  ],
+  "fixtureTests": [
+    "test/v1-compatibility.test.mjs",
+    "test/casepack-v11.test.mjs",
+    "test/ucp-ap2.test.mjs",
+    "test/ap2-dispute-v12.test.mjs",
+    "test/ap2-dispute-constraints.test.mjs",
+    "test/ap2-dispute-tools.test.mjs",
+    "test/ap2-dispute-packet.test.mjs",
+    "test/verifiable-intent.test.mjs",
+    "test/policy-tools-v11.test.mjs",
+    "test/conformance-v12.test.mjs",
+    "test/review-external.test.mjs",
+    "test/case-governance.test.mjs"
+  ],
+  "legalEffect": "not-determined"
+}

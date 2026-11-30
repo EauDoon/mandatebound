@@ -90,6 +90,26 @@ syncBuiltinESMExports();
   mkdirSync(join(consumer, "reviewer"));
   copyFileSync(invocationPath, join(consumer, "reviewer/case.json"));
   copyFileSync(anchorsPath, join(consumer, "reviewer/trusted.json"));
+  // Open the retained invocation through the installed CLI, then review it from
+  // a fresh process using the original evidence and the independently kept head.
+  const intakePath = join(consumer, "intake.json");
+  writeFileSync(intakePath, JSON.stringify({ invocation, actor: "case.owner", at: invocation.anchors.asOf }));
+  const caseFile = JSON.parse(node([cli, "operator", "case-open", "--input", intakePath])).result;
+  assert.equal(caseFile.format, "MandateBoundGovernanceCase/v1");
+  const headPath = join(consumer, "reviewer/head.txt");
+  writeFileSync(headPath, caseFile.head);
+  const handoffPath = join(consumer, "reviewer/handoff.json");
+  writeFileSync(handoffPath, JSON.stringify({
+    caseFile, expectedHead: readFileSync(headPath, "utf8"),
+    invocation: JSON.parse(readFileSync(join(consumer, "reviewer/case.json"), "utf8")),
+  }));
+  const handoff = JSON.parse(node([cli, "operator", "case-handoff", "--input", handoffPath])).result;
+  assert.equal(handoff.head, caseFile.head);
+  assert.equal(handoff.phase, "open");
+  assert.equal(handoff.owner, "case.owner");
+  const stalePath = join(consumer, "reviewer/stale-head.json");
+  writeFileSync(stalePath, JSON.stringify({ caseFile, invocation, expectedHead: "sha256:" + "0".repeat(64) }));
+  assert.equal(JSON.parse(node([cli, "operator", "case-handoff", "--input", stalePath], 5)).ok, false);
   const replayArgs = ["workflow.mjs", "replay", "reviewer/case.json", "reviewer/trusted.json"];
   assert.equal(node(replayArgs), createdText, "new-process replay must be byte-identical");
 
@@ -170,5 +190,5 @@ for (const [name, disposition] of [["unresolved", "indeterminate"], ["tamper", "
 }
 `);
   node(["native.mjs"]);
-  process.stdout.write("package consumer: public exports, bins, signed import, readiness, export, missing/tampered evidence, caller pins, and byte-identical offline replay passed\n");
+  process.stdout.write("package consumer: public exports, bins, signed import, readiness, export, missing/tampered evidence, caller pins, governance intake and handoff, and byte-identical offline replay passed\n");
 }
