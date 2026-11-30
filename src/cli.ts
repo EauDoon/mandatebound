@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";
 import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 import { initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
@@ -221,7 +222,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
   "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
-  "decide-receipt", "review-receipt-decision",
+  "decide-receipt", "review-receipt-decision", "register-receipt-decision", "review-registered-decision",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1176,9 +1177,27 @@ export async function runCli(
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
-        if (invocation.action === "review-receipt-decision") {
+        if (["review-receipt-decision", "register-receipt-decision", "review-registered-decision"].includes(invocation.action)) {
           const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.dispositionReview;
           const input = asObject(await readInput(invocation.path, stdin, maxBytes, { maxNodes, maxDepth }));
+          if (invocation.action === "register-receipt-decision") {
+            if (!hasExactKeys(input, ["source", "record", "expectedDecisionDigest", "register", "expectedRegisterHead", "supersedes"])) {
+              throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a decision source, record, pins, register and predecessor.");
+            }
+            const result = registerReceiptDecision(decodeDispositionSource(input.source), input.record, input.expectedDecisionDigest,
+              input.register, input.expectedRegisterHead, input.supersedes);
+            writeJson(stdout, { ok: true, result });
+            return CLI_EXIT.SUCCESS;
+          }
+          if (invocation.action === "review-registered-decision") {
+            if (!hasExactKeys(input, ["original", "current", "record", "expectedDecisionDigest", "register", "expectedRegisterHead"])) {
+              throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected original and current sources, decision, register and pins.");
+            }
+            const result = reviewRegisteredDecision(decodeDispositionSource(input.original), decodeDispositionSource(input.current),
+              input.record, input.expectedDecisionDigest, input.register, input.expectedRegisterHead);
+            writeJson(stdout, { ok: result.canUse, result });
+            return result.canUse ? CLI_EXIT.SUCCESS : CLI_EXIT.CONFLICT;
+          }
           if (!hasExactKeys(input, ["original", "current", "record", "expectedDecisionDigest"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected original and current sources, a decision record and its pin.");
           }

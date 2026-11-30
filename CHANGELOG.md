@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Select an explicit successor for a receipt decision and let a receiving desk distinguish an active, superseded or unregistered choice against a pinned portable register. Existing v1 decision records remain usable.
+
 - Record the owner’s disposition of an unresolved receipt against a pinned journal and evidence assessment, then review its continuity against a later export. Existing receipts and case files are accepted directly.
 
 - Reconcile v1 custody receipts and lost action responses against a pinned portable journal. The offline report distinguishes adopted ancestors, verified alternative histories and outstanding recovery.
