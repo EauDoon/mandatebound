@@ -1,7 +1,7 @@
 import type { CasePackVerificationAnchors, MandateBoundCasePack } from "./casepack.js";
 import { canonicalBytes, isSha256Digest, sha256Bytes, sha256Digest } from "./canonical.js";
-import { OperatorInputError, type CaseAssessmentInput } from "./operator.js";
-import { createCaseReport } from "./report.js";
+import { assessCases, OperatorInputError, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
+import { createCaseReport, type MandateBoundCaseReport } from "./report.js";
 import {
   CASEPACK_CANONICAL_LIMITS,
   MAX_RAW_EVIDENCE_BYTES,
@@ -42,7 +42,10 @@ function anchorContext(anchors: CasePackVerificationAnchors) {
 
 /** Metadata inventory only; referenced evidence is never retrieved. */
 export function inventoryCaseEvidence(input: CaseAssessmentInput) {
-  const report = createCaseReport(input.casePack, input.anchors);
+  return inventoryFromReport(input, createCaseReport(input.casePack, input.anchors));
+}
+
+function inventoryFromReport(input: CaseAssessmentInput, report: MandateBoundCaseReport) {
   const supplied = rawSnapshots(input.anchors);
   const byId = new Map(supplied.map((item) => [item.referenceId, item]));
   // The verifier exposes a digest only after the entire CasePack shape is accepted.
@@ -184,4 +187,71 @@ export function verifyAssessmentReceipt(input: CaseAssessmentInput, receipt: unk
     anchored, matches: differences.length === 0, valid: current.valid, differences,
     legalEffect: "not-determined" as const, sourceTruth: "unknown" as const,
     note: "A matching anchored receipt establishes assessment consistency, not evidence truth or independent review." };
+}
+
+type Occurrence = { caseId: string; envelopeId: string; referenceId: string; expectedDigest: string };
+const ascending = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+function addToGroup<T>(groups: Map<string, T[]>, key: string, value: T): void {
+  const group = groups.get(key);
+  if (group === undefined) groups.set(key, [value]);
+  else group.push(value);
+}
+function ordered<T>(groups: Map<string, T[]>): [string, T[]][] {
+  return [...groups.entries()].sort(([a], [b]) => ascending(a, b));
+}
+
+/** Reconcile declared evidence metadata across separately evaluated inputs. Never retrieves bytes. */
+export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
+  const batch = assessCases(inputs); // Every source is assessed once, against its own anchors.
+  const reports = new Map(batch.cases.map(({ id, report }) => [id, report]));
+  const packs = new Map<string, string[]>();
+  const logicalCases = new Map<string, { caseId: string; packDigest: string }[]>();
+  const cohorts = new Map<string, string[]>();
+  const byReference = new Map<string, Occurrence[]>();
+  const byContent = new Map<string, Occurrence[]>();
+  const missing: Occurrence[] = [], mismatched: Occurrence[] = [];
+  const extra: {caseId: string; referenceId: string}[] = [];
+  const unavailable: string[] = [], invalid: string[] = [];
+  const snapshots: { caseId: string; packDigest: string | null; anchorContextDigest: string; valid: boolean }[] = [];
+  let recordCount = 0;
+  for (const input of [...inputs].sort((a, b) => ascending(a.id, b.id))) {
+    const report = reports.get(input.id)!;
+    const inventory = inventoryFromReport(input, report);
+    recordCount += inventory.records.length + inventory.otherSuppliedReferences.length;
+    if (recordCount > 2048) throw new OperatorInputError("A dossier supports at most 2048 evidence rows including extra supplied references.");
+    const contextDigest = sha256Digest({ asOf: input.anchors.asOf, policy: input.anchors.coveragePolicyDigest,
+      contract: input.anchors.coverageContractDigest, trust: input.anchors.externalTrustSnapshotDigest ?? null });
+    addToGroup(cohorts, contextDigest, input.id);
+    snapshots.push({ caseId: input.id, packDigest: inventory.casePackDigest, anchorContextDigest: contextDigest, valid: report.valid });
+    if (!report.valid) invalid.push(input.id);
+    if (!inventory.casePackDigest) unavailable.push(input.id);
+    else {
+      addToGroup(packs, inventory.casePackDigest, input.id);
+      if (report.casePackId !== undefined) addToGroup(logicalCases, report.casePackId, { caseId: input.id, packDigest: inventory.casePackDigest });
+    }
+    for (const row of inventory.records) {
+      const occurrence = { caseId: input.id, envelopeId: row.envelopeId, referenceId: row.referenceId, expectedDigest: row.expectedDigest };
+      addToGroup(byContent, row.expectedDigest, occurrence);
+      addToGroup(byReference, row.referenceId, occurrence);
+      if (!row.supplied) missing.push(occurrence);
+      else if (!row.matches) mismatched.push(occurrence);
+    }
+    for (const referenceId of inventory.otherSuppliedReferences) extra.push({ caseId: input.id, referenceId });
+  }
+  const referenceCollisions = ordered(byReference)
+    .filter(([, rows]) => new Set(rows.map(r => r.caseId)).size > 1 && new Set(rows.map(r => r.expectedDigest)).size > 1)
+    .map(([referenceId, occurrences]) => ({ referenceId, occurrences }));
+  const divergentPacks = ordered(logicalCases).filter(([, rows]) => new Set(rows.map(r => r.packDigest)).size > 1)
+    .map(([casePackId, members]) => ({ casePackId, members }));
+  const material = { format: "MandateBoundCrossCaseDossier/v1" as const, valid: batch.valid,
+    needsReview: !batch.valid || !!(missing.length || mismatched.length || referenceCollisions.length || divergentPacks.length || extra.length),
+    legalEffect: "not-determined" as const, sourceTruth: "unknown" as const, globalCompleteness: "not-established" as const,
+    snapshots, invalidCases: invalid, inventoryUnavailable: unavailable,
+    identicalPacks: ordered(packs).filter(([, cases]) => cases.length > 1).map(([packDigest, caseIds]) => ({ packDigest, caseIds })),
+    divergentPacks, anchorCohorts: ordered(cohorts).map(([contextDigest, caseIds]) => ({ contextDigest, caseIds })),
+    sharedDeclaredContent: ordered(byContent).filter(([, rows]) => new Set(rows.map(r => r.caseId)).size > 1)
+      .map(([digest, occurrences]) => ({ digest, occurrences })),
+    referenceCollisions, missing, mismatched, extra };
+  // Metadata (including IDs and digests) can still be sensitive. Not a signature or an evidence pin.
+  return { ...material, dossierDigest: sha256Bytes(canonicalBytes(material, CASEPACK_CANONICAL_LIMITS)) };
 }
