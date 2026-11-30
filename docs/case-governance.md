@@ -68,3 +68,47 @@ For operators sharing one local machine, a custody directory selects one success
 The journal writes and flushes a temporary record, then creates its final numbered link exclusively. Competing actions cannot overwrite that link. Readers ignore incomplete staging files. A killed writer leaves either the earlier verified state or one completely readable committed transition. On POSIX the publisher also flushes the directory. Windows directory flush and hardware power-loss guarantees depend on the host filesystem. For a shared network filesystem use the portable file workflow unless equivalent hard-link and durability semantics have been verified.
 
 A successful review or export describes the snapshot it read. Another writer can advance immediately afterward. Review accepts the imported head or a later ancestor recorded in this directory. Any older history inside an imported case remains available in the portable journal. Missing or malformed revisions block writes when detected. Deletion of a tail can only be detected against an independently held head. Use a private directory and retain the confirmation and source evidence separately. One stored base plus its subsequent events fits the portable case limits above. Partial staging files can be removed offline after every writer has stopped.
+
+## Reconcile detached receipts
+
+An operator who has the exported journal and another operator's v1 receipt can now check whether the claimed head appears anywhere in the adopted history. This works after moving the files to a different machine. It requires the case evidence used for the current export and a separately confirmed head.
+
+Run `mandatebound operator reconcile-receipts --input reconciliation.json`. Build the input from these four fields:
+
+| Field | Supply |
+| --- | --- |
+| `caseFile` | The `result.caseFile` from `custody-export`, or a portable file from `case-open` or `case-act` |
+| `expectedHead` | The independently confirmed digest of the adopted export |
+| `invocation` | The CasePack, verification anchors and evidence for that export |
+| `participants` | Between one and 32 uniquely labelled rows, described below |
+
+For example, after saving the CLI responses in `export.json` and `receipt.json`, the original case-report invocation in `evidence.json`, and the independently held head in the shell variable `confirmed_head`:
+
+```sh
+jq -n --slurpfile e export.json --slurpfile r receipt.json --slurpfile i evidence.json \
+  --arg pin "$confirmed_head" \
+  '{caseFile: $e[0].result.caseFile, expectedHead: $pin, invocation: $i[0],
+    participants: [{id: "review-desk", receipt: $r[0].result}]}' > reconciliation.json
+mandatebound operator reconcile-receipts --input reconciliation.json
+```
+
+Each participant row has an ASCII `id` and a `receipt` containing the original `MandateBoundCustodyReceipt/v1` record, or JSON `null` for a missing response. IDs label rows and can identify several receipts from the same person. Confirm identities and pins using the custodian's existing process. The receipt's `replayed` bit records retry behavior and has no bearing on ancestry.
+
+| Observed status | Operator interpretation |
+| --- | --- |
+| `adopted-tip`, `adopted-ancestor` | The receipt names the pinned tip or a verified earlier revision. `eventsBehindTip` counts later adopted actions. An older receipt remains valid historical evidence. Use the independently confirmed tip for subsequent writes. |
+| `unlocated` | The digest is absent from the export. Ask for its comparison journal before classifying a fork. |
+| `ahead-of-export` | A supplied comparison journal contains the receipt after the pinned tip. Obtain a newer independently confirmed export before accepting subsequent revisions. |
+| `divergent` | Both journals share the reported `sharedHead`, then contain different successor events. Review both histories. |
+| `unrelated` | The supplied journal has a different intake history. This can happen with the same human case ID. |
+| `receipt-missing`, `base-unlocated` | Obtain the original submission or locate its original base. |
+| `prior-request-adopted` | The submitted action reconstructs the exact adopted successor. `proposedHead` records the matched transition, even if the case advanced again. |
+| `competing-successor`, `no-adopted-successor` | Another transition occupies the slot, or the pinned snapshot ends at the submitted base. Confirm the live custodian's latest head before retrying. |
+
+To locate an off-path receipt, add `alternate: {caseFile, expectedHead}` to that row. Supply a separate confirmation pin for this comparison journal. The command replays its event chain and requires it to contain the participant's receipt. Lineage is evaluated only as far as that receipt. The comparison journal's evidence bodies are not reassessed. At most eight comparison journals and 8 MiB of canonical participant JSON are accepted.
+
+For a lost ordinary `custody-act` response, supply `receipt: null` and `attempt: {expectedHead, event}` with the exact original timestamp, actor and fields. The original request is checked against its adopted base. Recover a lost evidence-refresh response by retrying the original `custody-refresh` with its evidence at the custodian. An event alone cannot reconstruct that assessment.
+
+Exit 0 means all receipt claims or original actions matched the supplied history. Exit 5 carries a reconciliation report when a row still needs attention. A bad pin or a mismatched primary assessment produces an error without a report. Malformed inputs, including an alternate journal that omits the receipt it was supplied to locate, return 3. Rows are sorted by ID. Reports include digests, relations and next actions. Keep the original journals and receipts for their sensitive evidence and review notes.
+
+`assessmentValid` and `readyForEvidenceDisposition` describe the verified evidence and decision readiness separately from receipt reconciliation. Independent identity authentication, legal effect and a live store tip are outside this report. It does not write to local custody.
