@@ -50,3 +50,5 @@ export type {
 
 export { CLI_EXIT, runCli } from "./cli.js";
 export type { CliIo } from "./cli.js";
+
+export { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
