@@ -128,7 +128,7 @@ Build first, then use the local `dist/cli.js` binary or the installed `mandatebo
 | Policy tools | `policy validate`, `policy test`, `policy diff` | [`BRIEF.md`](BRIEF.md) |
 | AP2 dispute evidence | `ap2-dispute resolve`, `ap2-dispute pack`, `ap2-dispute verify`, `ap2-dispute render`, `ap2-dispute batch`, `ap2-dispute reconcile`, `ap2-dispute packet` | [`docs/V1_2.md`](docs/V1_2.md) |
 | Verifiable Intent chain evidence | `verifiable-intent verify` | [`docs/VERIFIABLE_INTENT.md`](docs/VERIFIABLE_INTENT.md) |
-| Capability statement | `conformance` | [`conformance/v2.1/README.md`](conformance/v2.1/README.md) |
+| Capability statement | `conformance` | [`conformance/v2.2/README.md`](conformance/v2.2/README.md) |
 | Help and version | `help`, `version` (also `--help`, `-h`, `--version`) | [`docs/CLI.md`](docs/CLI.md#conformance-help-and-version) |
 
 JSON commands accept one strict document from `--input PATH`, a positional path, or stdin. The CLI returns `{ok, result}` envelopes and bounded error codes. `casepack verify`, `case-report`, and the operator workflows require caller-owned anchors when the case contract declares them. The [CLI reference](docs/CLI.md) lists every command's input shape, input limits, output, and exit codes; the linked guides add worked workflows.
@@ -201,3 +201,7 @@ order is authoritative. The dossier digest binds the sorted metadata, not raw by
 source truth. Treat reference IDs and digests as sensitive when sharing. Exit 3 denotes
 invalid evidence; exit 5 denotes a valid collection with review flags. The limit is 100
 cases and 2,048 total evidence rows.
+
+## Offline decision review
+
+Open a portable case, assign evidence collection, track disputes and record an independent disposition review. See the [case workflow and migration guide](docs/case-governance.md).
