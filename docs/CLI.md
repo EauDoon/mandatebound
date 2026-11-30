@@ -270,7 +270,11 @@ applicable, 5 when the chain is `ineligible` or verified with `violated` or
 Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `queue`, `coverage-diff`, `envelope-diff`, `finding-diff`, `anchor-diff`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
-`checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`.
+`checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
+`case-open`, `case-act`, `case-refresh`, `case-handoff`.
+
+The [case governance guide](case-governance.md) covers case-file intake,
+evidence collection and disputes, decision review, handoff, and recovery.
 
 Input shapes, outputs and the per-action exit rules are in
 [Operator workflows](OPERATOR_WORKFLOWS.md) and
@@ -284,7 +288,7 @@ requires `--expected-receipt-digest`.
 
 `conformance` takes no input and prints the runtime capability statement. The
 published declaration for this release, which a test keeps equal to it, is
-described in [the conformance README](../conformance/v2.1/README.md).
+described in [the conformance README](../conformance/v2.2/README.md).
 
 `help` (or `--help`, `-h`) and `version` (or `--version`) take no input and exit 0.
 Both print `name`, `version`, `protocolVersion`, `releaseVersion`,
