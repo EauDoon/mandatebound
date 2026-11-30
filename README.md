@@ -209,3 +209,5 @@ Open a portable case, assign evidence collection, track disputes and record an i
 A reviewer can [reconcile detached custody receipts](docs/case-governance.md#reconcile-detached-receipts) against a confirmed export, including older adopted receipts and competing histories.
 
 A case owner can [record a disposition for a competing receipt](docs/case-governance.md#record-and-review-an-owner-disposition) and verify whether that decision still applies after a later handoff.
+
+When multiple receipt decisions apply, the custodian can [select an explicit successor for the next desk](docs/case-governance.md#select-a-replacement-receipt-decision).
