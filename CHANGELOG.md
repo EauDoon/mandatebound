@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Record the owner’s disposition of an unresolved receipt against a pinned journal and evidence assessment, then review its continuity against a later export. Existing receipts and case files are accepted directly.
+
 - Reconcile v1 custody receipts and lost action responses against a pinned portable journal. The offline report distinguishes adopted ancestors, verified alternative histories and outstanding recovery.
 
 - Local case custody imports an independently pinned governance journal, accepts one successor per revision, and supports exact retry and reviewer handoff after process interruption. The existing 2.2.0 portable case and receipt formats are accepted. See [local case custody](docs/case-governance.md#local-case-custody).

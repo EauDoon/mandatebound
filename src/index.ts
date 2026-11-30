@@ -53,3 +53,4 @@ export type { CliIo } from "./cli.js";
 
 export { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 export { reconcileCustodyReceipts } from "./custody-reconciliation.js";
+export { decideReceiptDisposition, reviewReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";

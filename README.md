@@ -207,3 +207,5 @@ cases and 2,048 total evidence rows.
 Open a portable case, assign evidence collection, track disputes and record an independent disposition review. A local custody directory can serialize competing operator actions and recover a committed revision after an interrupted command. See the [case workflow and migration guide](docs/case-governance.md).
 
 A reviewer can [reconcile detached custody receipts](docs/case-governance.md#reconcile-detached-receipts) against a confirmed export, including older adopted receipts and competing histories.
+
+A case owner can [record a disposition for a competing receipt](docs/case-governance.md#record-and-review-an-owner-disposition) and verify whether that decision still applies after a later handoff.
