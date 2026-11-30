@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 import { initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
@@ -217,7 +218,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "envelope-diff", "finding-diff", "anchor-diff", "receipt", "receipt-verify", "collect",
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
-  "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review",
+  "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1164,6 +1165,14 @@ export async function runCli(
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
         const input = asObject(await readCasePackInput(invocation.path, stdin));
+        if (invocation.action === "reconcile-receipts") {
+          if (!hasExactKeys(input, ["caseFile", "expectedHead", "invocation", "participants"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a case file, independent head, invocation and participants.");
+          }
+          const report = reconcileCustodyReceipts(input.caseFile, input.expectedHead, decodeCasePackInvocation(input.invocation), input.participants);
+          writeJson(stdout, { ok: !report.needsReview, result: report });
+          return report.needsReview ? CLI_EXIT.CONFLICT : CLI_EXIT.SUCCESS;
+        }
         if (invocation.action.startsWith("custody-")) {
           const directory = args.options["store"];
           if (typeof directory !== "string" || !directory) {

@@ -272,7 +272,10 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
 `checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
 `case-open`, `case-act`, `case-refresh`, `case-handoff`, `custody-init`,
-`custody-act`, `custody-refresh`, `custody-review`, `custody-export`.
+`custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`.
+
+For detached custody receipts, `reconcile-receipts` checks the portable case file,
+external head, evidence, and participant rows without a store. See [receipt reconciliation](case-governance.md#reconcile-detached-receipts).
 
 The five custody commands require `--store DIRECTORY`. They persist one case
 locally and arbitrate simultaneous writers. See [local case custody](case-governance.md#local-case-custody).
