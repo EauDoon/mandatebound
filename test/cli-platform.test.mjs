@@ -398,7 +398,7 @@ test("help lists every dispatcher action, the simulate scenarios and the exit co
       `Command action is unsupported. Expected one of: ${command.actions.join(", ")}.`,
     );
   }
-  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 23);
+  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 24);
 
   assert.deepEqual(help.scenarios, ["all", ...SIMULATION_SCENARIOS]);
   for (const scenario of help.scenarios.filter((name) => name !== "all")) {

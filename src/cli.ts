@@ -63,7 +63,7 @@ import {
   renderCaseCoverageCsv, renderCaseFindingsCsv, renderCaseEnvelopesCsv,
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
-import { inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
 import { auditJsonlStore } from "./store-audit.js";
 import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
 import type { StoreCheckpoint } from "./store.js";
@@ -214,7 +214,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "triage", "checklist", "batch", "compare", "audit", "inventory", "queue", "coverage-diff",
   "envelope-diff", "finding-diff", "anchor-diff", "receipt", "receipt-verify", "collect",
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
-  "findings", "batch-diff",
+  "findings", "batch-diff", "dossier",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1187,7 +1187,7 @@ export async function runCli(
           return !result.comparable ? CLI_EXIT.INVALID : result.hasRegression || result.hasContextDrift ? CLI_EXIT.CONFLICT
             : !result.valid ? CLI_EXIT.INVALID : CLI_EXIT.SUCCESS;
         }
-        if (["batch", "queue", "bottlenecks", "findings"].includes(invocation.action)) {
+        if (["batch", "queue", "bottlenecks", "findings", "dossier"].includes(invocation.action)) {
           if (!hasExactKeys(input, ["cases"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch requires cases.");
           }
@@ -1197,6 +1197,11 @@ export async function runCli(
             if (format === "csv") stdout.write(renderCaseReviewQueueCsv(queue));
             else writeJson(stdout, { ok: queue.valid, result: queue });
             return queue.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
+          }
+          if (invocation.action === "dossier") {
+            const result = createCrossCaseDossier(cases);
+            writeJson(stdout, { ok: result.valid && !result.needsReview, result });
+            return !result.valid ? CLI_EXIT.INVALID : result.needsReview ? CLI_EXIT.CONFLICT : CLI_EXIT.SUCCESS;
           }
           const result = invocation.action === "bottlenecks" ? findBatchCollectionBottlenecks(cases)
             : invocation.action === "findings" ? summarizeBatchFindings(cases) : assessCases(cases);

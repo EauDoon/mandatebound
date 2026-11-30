@@ -270,7 +270,7 @@ applicable, 5 when the chain is `ineligible` or verified with `violated` or
 Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `queue`, `coverage-diff`, `envelope-diff`, `finding-diff`, `anchor-diff`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
-`checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`.
+`checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`.
 
 Input shapes, outputs and the per-action exit rules are in
 [Operator workflows](OPERATOR_WORKFLOWS.md) and

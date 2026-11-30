@@ -243,7 +243,8 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
   });
   const hasRegression = cases.some((item) => item.regression);
   const hasContextDrift = cases.some((item) => item.contextChanges.length > 0);
-  const comparable = cases.every((item) => item.comparable !== false);
+  const comparable = cases.some((item) => item.change === "retained")
+    && cases.every((item) => item.comparable !== false);
   return { format: "MandateBoundBatchComparison/v1" as const, valid: right.valid, beforeValid: left.valid,
     legalEffect: "not-determined" as const, sourceTruth: "unknown" as const,
     comparable, hasRegression, hasContextDrift, needsReview: !right.valid || !comparable || hasRegression || hasContextDrift, cases,
