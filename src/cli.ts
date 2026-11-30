@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 import { initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
@@ -180,6 +181,7 @@ export const CLI_INPUT_LIMITS = Object.freeze({
     maxNodes: DEFAULT_STRICT_JSON_LIMITS.maxNodes,
   }),
   casepack: Object.freeze({ maxBytes: MAX_CASEPACK_CLI_INPUT_BYTES, ...CASEPACK_CLI_JSON_LIMITS }),
+  dispositionReview: Object.freeze({ maxBytes: 35 * 1024 * 1024, maxDepth: 50, maxNodes: 510_000 }),
   ap2Dispute: Object.freeze({
     maxBytes: MAX_AP2_CLI_INPUT_BYTES,
     maxDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
@@ -219,6 +221,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
   "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
+  "decide-receipt", "review-receipt-decision",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -391,6 +394,15 @@ async function readInput(
 
 function readCasePackInput(pathValue: string | undefined, stdin: Readable): Promise<unknown> {
   return readInput(pathValue, stdin, MAX_CASEPACK_CLI_INPUT_BYTES, CASEPACK_CLI_JSON_LIMITS);
+}
+
+function decodeDispositionSource(value: unknown) {
+  const source = asObject(value);
+  if (!hasExactKeys(source, ["caseFile", "expectedHead", "invocation", "participant"])) {
+    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "A case file, independent head, invocation and participant are required.");
+  }
+  return { caseFile: source.caseFile, expectedHead: source.expectedHead,
+    invocation: decodeCasePackInvocation(source.invocation), participant: source.participant };
 }
 
 function decodeNamedCases(value: unknown) {
@@ -1164,7 +1176,26 @@ export async function runCli(
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
+        if (invocation.action === "review-receipt-decision") {
+          const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.dispositionReview;
+          const input = asObject(await readInput(invocation.path, stdin, maxBytes, { maxNodes, maxDepth }));
+          if (!hasExactKeys(input, ["original", "current", "record", "expectedDecisionDigest"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected original and current sources, a decision record and its pin.");
+          }
+          const review = reviewReceiptDisposition(decodeDispositionSource(input.original), decodeDispositionSource(input.current),
+            input.record, input.expectedDecisionDigest);
+          writeJson(stdout, { ok: review.canCarryForward, result: review });
+          return review.canCarryForward ? CLI_EXIT.SUCCESS : CLI_EXIT.CONFLICT;
+        }
         const input = asObject(await readCasePackInput(invocation.path, stdin));
+        if (invocation.action === "decide-receipt") {
+          if (!hasExactKeys(input, ["source", "decision"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a disposition source and owner decision.");
+          }
+          const record = decideReceiptDisposition(decodeDispositionSource(input.source), input.decision);
+          writeJson(stdout, { ok: true, result: record });
+          return CLI_EXIT.SUCCESS;
+        }
         if (invocation.action === "reconcile-receipts") {
           if (!hasExactKeys(input, ["caseFile", "expectedHead", "invocation", "participants"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a case file, independent head, invocation and participants.");

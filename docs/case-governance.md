@@ -112,3 +112,33 @@ For a lost ordinary `custody-act` response, supply `receipt: null` and `attempt:
 Exit 0 means all receipt claims or original actions matched the supplied history. Exit 5 carries a reconciliation report when a row still needs attention. A bad pin or a mismatched primary assessment produces an error without a report. Malformed inputs, including an alternate journal that omits the receipt it was supplied to locate, return 3. Rows are sorted by ID. Reports include digests, relations and next actions. Keep the original journals and receipts for their sensitive evidence and review notes.
 
 `assessmentValid` and `readyForEvidenceDisposition` describe the verified evidence and decision readiness separately from receipt reconciliation. Independent identity authentication, legal effect and a live store tip are outside this report. It does not write to local custody.
+
+## Record and review an owner disposition
+
+After reconciling a receipt, the owner can record what to do with that specific claim. A demonstrated fork or displaced action can be left outside the adopted journal with a recorded reason. An unlocated digest, missing response, or other unresolved claim can be assigned for continued investigation. The disposition is a portable companion to the original export and receipts. Preserve the original files and its independent digest.
+
+1. Prepare `source.json` with `caseFile`, its independently confirmed `expectedHead`, the matching `invocation`, and one `participant` in the same shape used by receipt reconciliation. Include the separately pinned comparison journal when claiming a fork.
+2. Create a `decision` with the current case owner's exact `actor` label, canonical UTC `at`, an `outcome` and a single-line `reason` (up to 512 characters). Use `retain-adopted-history` only for a proven `divergent` or `competing-successor` finding. Use `investigate` for any unresolved finding. The case must be open. Decision time must be at or after the latest event.
+3. Run `mandatebound operator decide-receipt --input decision-input.json`, where the input contains `source` and `decision`. Save the response's `result` as the disposition record. Record its `decisionDigest` independently. The record binds the exact participant submission, finding, evidence assessment receipt, primary journal head, owner label, outcome and reason. Treat the reason as sensitive.
+
+For example, these commands assemble the decision input and extract a record. Set the operator and timestamp to match the case being reviewed:
+
+```sh
+jq -n --slurpfile s source.json --arg owner "$case_owner" --arg at "$decision_time" \
+  '{source:$s[0],decision:{actor:$owner,at:$at,outcome:"retain-adopted-history",
+    reason:"The confirmed successor assigned the case to the designated reviewer."}}' > decision-input.json
+mandatebound operator decide-receipt --input decision-input.json > decision-response.json
+jq '.result' decision-response.json > decision-record.json
+```
+
+For later review, supply `original` (the retained source), `current` (a freshly pinned source with the same participant label), `record`, and `expectedDecisionDigest` from the independent record. Both source documents require the evidence corresponding to their own primary export. Run `mandatebound operator review-receipt-decision --input review.json`. The CLI reproduces the historical decision before testing whether it carries forward. It accepts two original-size operator inputs in a 35 MiB review document.
+
+| Verdict | Consequence for the operator |
+| --- | --- |
+| `applicable` | The later export is the same or a descendant. The disposition still applies to the same submission and finding in an open case. For `retain-adopted-history`, the branch choice needs no further owner action on this evidence. For `investigate`, follow-up remains outstanding. |
+| `reassess` | Review the returned `changes` and make a fresh decision if the claim still needs one. Adding a witness, replacing the participant submission, or reaching a new finding changes the basis. |
+| `not-descendant` | Obtain the correct export. The report distinguishes an older prefix, a different intake and a split after shared history. |
+
+Continuity is checked across every hash-replayed intervening event. A transfer away and back, a refresh followed by restoration of the old evidence, or a reopening requires fresh owner review even when values at the two tips match. An unrelated dispute in the same open case can leave the original receipt decision applicable. If a later receipt now matches the adopted journal, the new finding is visible and the former decision stays historical.
+
+A usable verification report returns exit 0 when the decision carries forward and 5 when it needs reassessment or the snapshots lack the required ancestry. Wrong pins, rehashed substitutions and mismatched source evidence return an error. The historical finding and current receipt status remain available separately from the owner's chosen action. Retention does not merge the competing journal, authenticate an operator, alter source evidence, or authorize case closure. Existing v1 receipts and journals require no conversion.
