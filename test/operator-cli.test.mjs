@@ -28,6 +28,8 @@ test("operator CLI runs triage, checklist, batches and comparisons through stric
   }
   assert.equal((await cli(["operator", "batch"], { cases: [{ id: "one", ...input }] })).code, 0);
   assert.equal((await cli(["operator", "batch"], { cases: [] })).code, 3);
+  assert.equal((await cli(["operator", "dossier"], { cases: [{ id: "one", ...input }] })).code, 0);
+  assert.equal((await cli(["operator", "dossier"], { cases: [{ id: "bad", casePack: null, anchors: input.anchors }] })).code, 3);
   assert.equal((await cli(["operator", "batch"], { cases: [input] })).code, 3);
   assert.equal((await cli(["operator", "batch"], { cases: [{ id: "one", ...input }, { id: "bad", casePack: null, anchors: input.anchors }] })).code, 3);
   assert.equal((await cli(["operator", "compare"], { before: input, after: input })).code, 0);

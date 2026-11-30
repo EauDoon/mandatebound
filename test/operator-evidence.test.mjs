@@ -226,6 +226,9 @@ test("batch revision comparison retains additions, removals, invalid cases and a
   assert.deepEqual(report, sdk.compareCaseBatches([...before].reverse(), [...after].reverse()));
   const unchanged = [{ id: "same", ...value }];
   assert.equal(sdk.compareCaseBatches(unchanged, unchanged).needsReview, false);
+  const unrelated = [{ id: "unrelated", ...value }];
+  assert.equal(sdk.compareCaseBatches(unchanged, unrelated).comparable, false);
+  assert.equal((await cli("batch-diff", { before: unchanged, after: unrelated })).code, 3);
   const later = [{ id: "same", ...value, anchors: { ...value.anchors, asOf: "2026-07-24T00:00:00.000Z" } }];
   assert.equal(sdk.compareCaseBatches(unchanged, later).hasContextDrift, true);
   const invalid = [{ id: "same", ...value, casePack: null }];
