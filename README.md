@@ -189,3 +189,15 @@ The supported evidence-import profile is pinned to:
 - [RFC 9530 Content-Digest](https://www.rfc-editor.org/rfc/rfc9530)
 
 MandateBound is published by EauDoon under the [Apache License 2.0](LICENSE). It is not affiliated with or endorsed by UCP, AP2, a payment network, regulator, insurer, or model provider.
+
+### Cross-case evidence handoff
+
+Run `mandatebound operator dossier cases.json` with the same `{"cases":[...]}` input as
+`operator batch`. Each case retains its own anchors. The output groups duplicate packs
+and divergent snapshots under one case ID, cohorts by assessment time/policy/contract/trust,
+shared declared content and cross-case reference collisions. Missing, mismatched and extra
+supplied evidence have separate worklists. Uninspectable inputs stay visible. No input
+order is authoritative. The dossier digest binds the sorted metadata, not raw bytes or
+source truth. Treat reference IDs and digests as sensitive when sharing. Exit 3 denotes
+invalid evidence; exit 5 denotes a valid collection with review flags. The limit is 100
+cases and 2,048 total evidence rows.
