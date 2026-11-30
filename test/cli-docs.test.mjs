@@ -73,7 +73,8 @@ test("CLI reference input limits match the limits the CLI reads with", () => {
     `| ${label} | ${maxBytes / MiB} MiB | ${maxDepth} | ${formatCount(maxNodes)} |`;
   for (const expected of [
     row("Every JSON command not listed below", CLI_INPUT_LIMITS.default),
-    row("`casepack`, `case-report` and every `operator` action", CLI_INPUT_LIMITS.casepack),
+    row("`casepack`, `case-report` and other `operator` actions", CLI_INPUT_LIMITS.casepack),
+    row("`operator review-receipt-decision`", CLI_INPUT_LIMITS.dispositionReview),
     row("`ap2-dispute`", CLI_INPUT_LIMITS.ap2Dispute),
     row("Canonical CasePack input bound into an operator receipt", CASEPACK_CANONICAL_LIMITS),
   ]) {

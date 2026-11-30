@@ -31,7 +31,8 @@ guides with worked examples are linked from each section.
 | Input | Maximum size | Maximum depth | Maximum nodes |
 | --- | --- | --- | --- |
 | Every JSON command not listed below | 4 MiB | 32 | 100,000 |
-| `casepack`, `case-report` and every `operator` action | 17 MiB | 48 | 250,000 |
+| `casepack`, `case-report` and other `operator` actions | 17 MiB | 48 | 250,000 |
+| `operator review-receipt-decision` | 35 MiB | 50 | 510,000 |
 | `ap2-dispute` | 17 MiB | 32 | 100,000 |
 | Canonical CasePack input bound into an operator receipt | 16 MiB | 48 | 250,000 |
 
@@ -272,7 +273,10 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
 `checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
 `case-open`, `case-act`, `case-refresh`, `case-handoff`, `custody-init`,
-`custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`.
+`custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`,
+`decide-receipt`, `review-receipt-decision`.
+
+The [receipt disposition workflow](case-governance.md#record-and-review-an-owner-disposition) records an owner decision for one receipt and checks its scope on a later export.
 
 For detached custody receipts, `reconcile-receipts` checks the portable case file,
 external head, evidence, and participant rows without a store. See [receipt reconciliation](case-governance.md#reconcile-detached-receipts).
