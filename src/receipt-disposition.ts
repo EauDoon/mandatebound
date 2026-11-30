@@ -57,8 +57,7 @@ export function decideReceiptDisposition(source: ReceiptDispositionSource, instr
 }
 
 /** Recompute a retained record from its original sources, then assess its scope on the current snapshot. */
-export function reviewReceiptDisposition(original: ReceiptDispositionSource, current: ReceiptDispositionSource,
-  record: unknown, expectedDecisionDigest: unknown) {
+export function verifyReceiptDisposition(original: ReceiptDispositionSource, record: unknown, expectedDecisionDigest: unknown) {
   input(isPlainObject(record) && isSha256Digest(expectedDecisionDigest) && isSha256Digest(record.decisionDigest),
     "Expected a disposition record and an independently retained SHA-256 digest.");
   const { decisionDigest, ...material } = record;
@@ -67,6 +66,12 @@ export function reviewReceiptDisposition(original: ReceiptDispositionSource, cur
   const prior = assess(original);
   const verified = decisionRecord(prior, { actor: record.actor, at: record.at, outcome: record.outcome, reason: record.reason });
   requireMatch(verified.decisionDigest === expectedDecisionDigest, "Original inputs do not reconstruct the retained decision.");
+  return { prior, verified };
+}
+
+export function analyzeReceiptDisposition(original: ReceiptDispositionSource, current: ReceiptDispositionSource,
+  record: unknown, expectedDecisionDigest: unknown) {
+  const { prior, verified } = verifyReceiptDisposition(original, record, expectedDecisionDigest);
   const next = assess(current);
   input(next.finding.id === verified.participantId, "Current participant label differs from the decided label.");
   const descendant = next.adopted[verified.eventCount - 1] === verified.caseHead;
@@ -88,11 +93,17 @@ export function reviewReceiptDisposition(original: ReceiptDispositionSource, cur
     if (sha256Digest(next.finding) !== sha256Digest(verified.finding)) changes.push("finding-changed");
   }
   const verdict = !descendant ? "not-descendant" : changes.length ? "reassess" : "applicable";
-  return { format: "MandateBoundReceiptDispositionReview/v1" as const, decisionDigest: verified.decisionDigest,
+  const report = { format: "MandateBoundReceiptDispositionReview/v1" as const, decisionDigest: verified.decisionDigest,
     caseId: next.handoff.caseId, originalHead: verified.caseHead, currentHead: next.file.head,
     participantId: verified.participantId, originalStatus: verified.finding.status, currentStatus: next.finding.status,
     disposition: verified.outcome, verdict, canCarryForward: verdict === "applicable", changes,
     ownerFollowUpRequired: verdict !== "applicable" || verified.outcome === "investigate",
     currentReceiptNeedsReview: next.finding.needsReview, currentEvidenceReady: next.handoff.readyForEvidenceDisposition,
     identityAuthenticated: false, sourceTruth: next.handoff.sourceTruth, legalEffect: next.handoff.legalEffect };
+  return { verified, next, report };
+}
+
+export function reviewReceiptDisposition(original: ReceiptDispositionSource, current: ReceiptDispositionSource,
+  record: unknown, expectedDecisionDigest: unknown) {
+  return analyzeReceiptDisposition(original, current, record, expectedDecisionDigest).report;
 }

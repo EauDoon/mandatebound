@@ -142,3 +142,40 @@ For later review, supply `original` (the retained source), `current` (a freshly 
 Continuity is checked across every hash-replayed intervening event. A transfer away and back, a refresh followed by restoration of the old evidence, or a reopening requires fresh owner review even when values at the two tips match. An unrelated dispute in the same open case can leave the original receipt decision applicable. If a later receipt now matches the adopted journal, the new finding is visible and the former decision stays historical.
 
 A usable verification report returns exit 0 when the decision carries forward and 5 when it needs reassessment or the snapshots lack the required ancestry. Wrong pins, rehashed substitutions and mismatched source evidence return an error. The historical finding and current receipt status remain available separately from the owner's chosen action. Retention does not merge the competing journal, authenticate an operator, alter source evidence, or authorize case closure. Existing v1 receipts and journals require no conversion.
+
+## Select a replacement receipt decision
+
+A receipt decision and its register answer different questions. The original review checks whether the evidence and case history still support a decision. A register records which supported choice the custodian selected for the next desk. Two owners' files can carry equally recent decisions or two decisions can still apply to the same export. A selection requires an explicit predecessor and an independent register pin.
+
+### Start or extend a register
+
+Run `mandatebound operator register-receipt-decision --input selection.json`. Supply the original decision `source`, its complete `record`, and `expectedDecisionDigest` from the external record. At initialization set `register`, `expectedRegisterHead`, and `supersedes` to JSON `null`. To replace the selected decision, supply the saved register, its independently retained head, and the exact digest of the decision being replaced. Save the new `result` and record its `head` separately.
+
+For example, the following assembles a replacement request. The two decision digests identify different v1 records. The custodian supplies all pins from their independent records.
+
+```sh
+jq -n --slurpfile s new-source.json --slurpfile d new-decision.json --slurpfile r register.json \
+  --arg new "$new_decision_digest" --arg old "$active_decision_digest" --arg head "$selected_register_head" \
+  '{source:$s[0], record:$d[0], expectedDecisionDigest:$new, register:$r[0],
+    expectedRegisterHead:$head, supersedes:$old}' > selection.json
+mandatebound operator register-receipt-decision --input selection.json > selection-response.json
+jq '.result' selection-response.json > next-register.json
+```
+
+The command reconstructs the new decision from its primary evidence and participant submission. Its source must include every registered case head in its ancestry. Equal decision times are permitted. Earlier timestamps, a stale predecessor, previously selected decision digests and substitutions from another case branch are rejected. A fresh owner decision after a transfer can replace the former owner's choice.
+
+The register follows one participant label and one claimed revision. A v1 custody receipt identifies that revision by its committed head. A lost request can identify it by a proposed head reconstructed at its verified base. This permits a later receipt for the exact action to replace the attempted-action evidence. A missing receipt with no reconstructable request has no stable revision identity. Continue investigating it before choosing succession. Each register accepts up to 128 entries. Retain selected decision records, original evidence, register versions and their external pins. The register contains IDs, digests, timestamps and outcomes. Reasons and raw evidence remain with the original decision materials.
+
+### Check the choice at the receiving desk
+
+Run `mandatebound operator review-registered-decision --input desk-review.json`. Use the same `original`, `current`, `record` and `expectedDecisionDigest` fields as `review-receipt-decision`, plus the selected `register` and its independently obtained `expectedRegisterHead`.
+
+| Selection | Receiving-desk action |
+| --- | --- |
+| `active` | Use the decision only if `canUse` is true. An intervening transfer, refresh, reopening, or other continuity change can invalidate even the registered choice. An active investigation still requires follow-up. |
+| `superseded` | Keep the decision as history. `supersededBy` names its immediate successor and `activeDecisionDigest` names the selected tip. Obtain that decision and its original source for review. |
+| `unregistered` | The presented choice does not appear in this register. Obtain the selected decision or seek a new explicit adoption. |
+
+The CLI returns 0 only when the presented record is active, the current export covers the complete register, and the standalone decision review permits carry-forward. Other valid reports return 5. A mismatched external pin or invalid input produces an error. Existing standalone review remains available for historical evidence checks.
+
+Separate copies can acquire competing successors. The custodian must choose a copy and send its head through an independent channel. A hash validates the chosen history against that pin. It cannot discover withheld copies, authenticate an operator or establish a globally latest revision. These read-only CLI transformations create no remote custody or settlement action.
