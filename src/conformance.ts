@@ -37,6 +37,12 @@ const CAPABILITIES: readonly CapabilityDeclaration[] = Object.freeze([
     boundary: "Coverage is policy-relative and never proves global completeness.",
   }),
   Object.freeze({
+    id: "offline_case_governance_v1",
+    status: "supported",
+    scope: "Track CasePack assessments, evidence requests, disputes and operator decisions in a replayable offline case.",
+    boundary: "The operator supplies the case head and actor identities. Decisions record local review only.",
+  }),
+  Object.freeze({
     id: "ucp_2026_04_08_rest_evidence_import",
     status: "supported",
     scope: "Verify pinned UCP profile bytes, REST request signatures, body digests, and replay evidence.",

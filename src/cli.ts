@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
 import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
 import type { StoreCheckpoint } from "./store.js";
@@ -214,7 +215,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "triage", "checklist", "batch", "compare", "audit", "inventory", "queue", "coverage-diff",
   "envelope-diff", "finding-diff", "anchor-diff", "receipt", "receipt-verify", "collect",
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
-  "findings", "batch-diff", "dossier",
+  "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -449,6 +450,9 @@ function evaluationCase(value: unknown): EvaluationInput {
 function mappedCliError(error: unknown): CliError {
   const location = locationFrom(error);
   if (error instanceof CliError) return error;
+  if (error instanceof GovernanceError) {
+    return new CliError("ALB_CASE_GOVERNANCE", error.conflict ? CLI_EXIT.CONFLICT : CLI_EXIT.INVALID, error.message);
+  }
   if (error instanceof StoreError) {
     const options = { cause: error, ...location };
     if (error.code.endsWith("NOT_FOUND")) {
@@ -1158,6 +1162,24 @@ export async function runCli(
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
         const input = asObject(await readCasePackInput(invocation.path, stdin));
+        if (invocation.action.startsWith("case-")) {
+          const action = invocation.action;
+          const keys = action === "case-open" ? ["invocation", "actor", "at"]
+            : action === "case-refresh" ? ["caseFile", "expectedHead", "invocation", "actor", "at", "reason"]
+            : action === "case-act" ? ["caseFile", "expectedHead", "event"] : ["caseFile", "expectedHead", "invocation"];
+          if (!hasExactKeys(input, keys)) throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Invalid case workflow input.");
+          let result;
+          if (action === "case-act") result = actOnGovernanceCase(input.caseFile, input.expectedHead, input.event);
+          else {
+            const evidence = decodeCasePackInvocation(input.invocation);
+            if (action === "case-open") result = openGovernanceCase(evidence, input.actor, input.at);
+            else if (action === "case-refresh") {
+              result = refreshGovernanceCase(input.caseFile, input.expectedHead, evidence, input.actor, input.at, input.reason);
+            } else result = handoffGovernanceCase(input.caseFile, input.expectedHead, evidence);
+          }
+          writeJson(stdout, { ok: true, result });
+          return CLI_EXIT.SUCCESS;
+        }
         if (invocation.action === "receipt-verify") {
           const expected = args.options["expected-receipt-digest"];
           if (typeof expected !== "string" || !isSha256Digest(expected)) {
