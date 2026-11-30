@@ -100,7 +100,7 @@ function inspectParticipant(row: Row, file: CaseFile, adopted: string[]) {
 }
 
 /** Match participant claims to a pinned snapshot. This function never adopts a head or writes a receipt. */
-export function reconcileCustodyReceipts(caseFile: unknown, expectedHead: unknown, evidence: CaseAssessmentInput, participants: unknown) {
+export function analyzeCustodyReceipts(caseFile: unknown, expectedHead: unknown, evidence: CaseAssessmentInput, participants: unknown) {
   requireInput(Array.isArray(participants) && participants.length > 0 && participants.length <= 32, "Expected one to 32 participant records.");
   // Bound object traversal for direct SDK callers, including repeated comparison journals.
   canonicalBytes(participants, { maxBytes: 8 * 1024 * 1024, maxNodes: 250_000 });
@@ -122,8 +122,13 @@ export function reconcileCustodyReceipts(caseFile: unknown, expectedHead: unknow
   const adopted = journalHeads(file);
   const results = rows.map(row => inspectParticipant(row, file, adopted)).sort((a, b) => compareAscii(a.id, b.id));
   const outstanding = results.filter(row => row.needsReview).map(({ id, nextAction }) => ({ id, nextAction }));
-  return { format: "MandateBoundCustodyReconciliation/v1", confirmedHead: file.head, caseId: handoff.caseId,
+  const report = { format: "MandateBoundCustodyReconciliation/v1", confirmedHead: file.head, caseId: handoff.caseId,
     eventCount: adopted.length, assessmentValid: handoff.basis.valid, readyForEvidenceDisposition: handoff.readyForEvidenceDisposition,
     needsReview: outstanding.length > 0, outstanding, participants: results,
     identityAuthenticated: false, sourceTruth: handoff.sourceTruth, legalEffect: handoff.legalEffect };
+  return { file, adopted, handoff, report };
+}
+
+export function reconcileCustodyReceipts(caseFile: unknown, expectedHead: unknown, evidence: CaseAssessmentInput, participants: unknown) {
+  return analyzeCustodyReceipts(caseFile, expectedHead, evidence, participants).report;
 }
