@@ -10,6 +10,10 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+### Added
+
+- Local case custody imports an independently pinned governance journal, accepts one successor per revision, and supports exact retry and reviewer handoff after process interruption. The existing 2.2.0 portable case and receipt formats are accepted. See [local case custody](docs/case-governance.md#local-case-custody).
+
 ## [2.2.0] - 2026-11-30
 
 ### Upgrading from 2.1.0

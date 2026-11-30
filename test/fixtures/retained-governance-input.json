@@ -1,0 +1,1078 @@
+{
+  "casePack": {
+    "format": "MandateBoundCasePack/v1",
+    "casePackId": "casepack.case-001",
+    "createdAt": "2026-07-23T00:00:00.000Z",
+    "nativeEvidenceBundle": {
+      "schemaVersion": "1.0.0",
+      "artifactId": "bundle-67e21c89edc3beacc36aba3b",
+      "bundleId": "urn:agent-liability:bundle:67e21c89edc3beacc36aba3b8c78b5343c11dd205b3ff551a57cf966384338ad",
+      "rootDigest": "sha256:67e21c89edc3beacc36aba3b8c78b5343c11dd205b3ff551a57cf966384338ad",
+      "manifest": {
+        "format": "agent-liability-bundle-manifest/v1",
+        "evidenceCutoff": "2026-07-23T00:00:00.000Z",
+        "pins": {
+          "asOf": "2026-07-23T00:00:00.000Z",
+          "policyDigest": "sha256:31d19775696c6d2d388b6a9acfdf71fa2956f569d90d041000691baa2ad99465",
+          "trustSnapshotDigest": "sha256:f20a181a0ac9128ba9bf161f413b2c2a7f123d85405f598a902a5fd4d97897d1",
+          "rulebookDigest": "sha256:e8207e018e5d2e6742c51aeba9d2c2c5eac68f995fec2006d3e53f6d4112c795",
+          "schemaDigests": [
+            "sha256:10b49dc9727c8c28092802e45a6d9f5591e46a5ce649d1310762394d3cc4bd48",
+            "sha256:39a50d65cb3daf93dc3b3e64ccd330bf84a48ea0a63dd68ef5420678094c13bf",
+            "sha256:417caa55f2fa2fe730633ba3dd634d1c5ce40ca390d959408b92bae0e671e633",
+            "sha256:6d4385bb5ff443ee2094d3baabaf6d98bdb412691367ce790ea01dfacf87634a",
+            "sha256:8d379675a3bacb9081357ca9497485dc1d206d5b3ca0818196af6d714d82ca3d",
+            "sha256:9f27c19e71c0e5bd76aa9412b532725f2977ef10cbb93650f1b232610a8916db",
+            "sha256:a82126f4c18f1bab8dce693a0dcbaedb1aab1eedde69c2fc078a9ede37de6a8e",
+            "sha256:c20b89f18a64bca6e20e116ff7678aac4969a00d230a32d18630545ed51b70d0"
+          ],
+          "engineVersion": "1.0.0"
+        },
+        "entries": [
+          {
+            "path": "case/index.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 475,
+            "classification": "internal",
+            "digest": "sha256:1e842667a94c733c27e7ba6dec307e6258f51a8d6f9da06ad6ea11f3a617c7a2"
+          },
+          {
+            "path": "evidence/execution-receipt.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 2579,
+            "classification": "internal",
+            "digest": "sha256:ff45da260f67b4d5dbf1b856b3bbec6c81fc1b520feb48560c0bd46bb856cc56",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/execution-receipt.schema.json"
+          },
+          {
+            "path": "evidence/incident-report.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 2188,
+            "classification": "internal",
+            "digest": "sha256:82ba7def9015d2c80db4cd0766f4bb1c65c30dbee9b6d1ff295efaebfaadfcf7",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/incident-report.schema.json"
+          },
+          {
+            "path": "evidence/mandate.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 2009,
+            "classification": "internal",
+            "digest": "sha256:a2777f147e509b80cdd4c6df836679e2b58b0e78ac3f53ef488f9190d5cc1c58",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/mandate-envelope.schema.json"
+          },
+          {
+            "path": "evidence/runtime-events/000000.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1281,
+            "classification": "internal",
+            "digest": "sha256:36016607442b93d372507877d0c36ff59ce42626bda237a76679fd1d509a69a7",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json"
+          },
+          {
+            "path": "evidence/runtime-events/000001.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1306,
+            "classification": "internal",
+            "digest": "sha256:c44528dc77add28b88b3f55ae417daa7948aef6871d9122e506811e24b2cb0f8",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json"
+          },
+          {
+            "path": "evidence/runtime-events/000002.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1301,
+            "classification": "internal",
+            "digest": "sha256:8ddcdd102cff6f102e8bc19543a9ec23c268a9298f91109be0c3df4ba2ddddb4",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json"
+          },
+          {
+            "path": "evidence/runtime-events/000003.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1337,
+            "classification": "internal",
+            "digest": "sha256:b5ae4b58d0bcf5e9d30f8ee577f1a3e5acffb33d586547a05632fe1db7731413",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json"
+          },
+          {
+            "path": "evidence/runtime-events/000004.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1307,
+            "classification": "internal",
+            "digest": "sha256:bc27c231c6795c2e95cf0baf4443b36c25c3f4a003051ed7731aa6c8387770ba",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json"
+          },
+          {
+            "path": "policy/liability-policy.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 1925,
+            "classification": "internal",
+            "digest": "sha256:4fcc15077e06a7f843351a921b04d2ec846bb325fe38fcc6b803a15d7c906f08",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/liability-policy.schema.json"
+          },
+          {
+            "path": "policy/rulebook.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 2024,
+            "classification": "internal",
+            "digest": "sha256:ea784967adf76bf95f459c43ccdc8add8832bfd88da4acfad4286b76d01155af",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/rulebook.schema.json"
+          },
+          {
+            "path": "trust/snapshot.json",
+            "mediaType": "application/agent-liability+json",
+            "size": 4631,
+            "classification": "internal",
+            "digest": "sha256:acce77deb1bd665b28d40ec4436bbd0c80ce866bb8e299630c93e5754343a068",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/trust-snapshot.schema.json"
+          }
+        ],
+        "merkleRoot": "sha256:cd8449d79965e1584600b95893797e5001eb3bd5bbfd33f861c7445558375dfd",
+        "manifestDigest": "sha256:467c028dcd4f0bb6d7cde4d315c0913085540310ee511ec2f52f988f4d8c2ac5"
+      },
+      "objects": [
+        {
+          "path": "case/index.json",
+          "encoding": "jcs-json",
+          "content": {
+            "caseId": "case-synthetic",
+            "asOf": "2026-07-23T00:00:00.000Z",
+            "mandatePath": "evidence/mandate.json",
+            "executionReceiptPath": "evidence/execution-receipt.json",
+            "incidentReportPath": "evidence/incident-report.json",
+            "runtimeEventPaths": [
+              "evidence/runtime-events/000000.json",
+              "evidence/runtime-events/000001.json",
+              "evidence/runtime-events/000002.json",
+              "evidence/runtime-events/000003.json",
+              "evidence/runtime-events/000004.json"
+            ],
+            "priorReceiptPaths": [],
+            "causationAttestationPaths": []
+          }
+        },
+        {
+          "path": "evidence/execution-receipt.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "execution_receipt",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/execution-receipt.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "receipt-synthetic-1",
+              "executionId": "execution-synthetic-1",
+              "mandateRef": {
+                "artifactType": "mandate_envelope",
+                "artifactId": "mandate-synthetic-1",
+                "digest": "sha256:2120ce7f934cafaeb486ddc150f52fcd7a9af9c125275a49cdfe029013f143ba"
+              },
+              "policyRef": {
+                "artifactType": "liability_policy",
+                "artifactId": "policy-synthetic-v1",
+                "digest": "sha256:31d19775696c6d2d388b6a9acfdf71fa2956f569d90d041000691baa2ad99465"
+              },
+              "authorizationNonce": "nonce-synthetic-1",
+              "idempotencyKey": "idempotency-synthetic-1",
+              "operator": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "action": {
+                "kind": "purchase",
+                "target": "merchant.synthetic",
+                "parametersDigest": "sha256:20de8c2b93df84cf96814ffe599be1bf31c2293232df7adebd3ff9afc80d933f",
+                "counterparty": "supplier.synthetic",
+                "quantity": {
+                  "asset": "USD",
+                  "minorUnits": "2500"
+                }
+              },
+              "modelDigest": "sha256:6a7c092e22cd57c9201276abb80678cf438303555a29882ea38109d9a88b2694",
+              "toolManifestDigest": "sha256:50fc9d6bdb407c1b9454742dc05d0b0b927f4a1992fb4a15c73a5c1345387053",
+              "deploymentDigest": "sha256:6eb8b44562cba346e42e27b5213c13a8232e15ec28e3e42006d65fa5baad6a1f",
+              "disposition": "executed",
+              "executedAt": "2026-07-23T00:00:00.000Z",
+              "controlResults": [
+                {
+                  "controlId": "mandate-valid",
+                  "result": "pass",
+                  "eventId": "event-synthetic-1"
+                },
+                {
+                  "controlId": "mandate-not-revoked",
+                  "result": "pass",
+                  "eventId": "event-synthetic-2"
+                },
+                {
+                  "controlId": "scope-compliant",
+                  "result": "pass",
+                  "eventId": "event-synthetic-3"
+                },
+                {
+                  "controlId": "replay-protected",
+                  "result": "pass",
+                  "eventId": "event-synthetic-5"
+                }
+              ],
+              "eventRootDigest": "sha256:f2629e5fb7e8681f63dabc89e394c7a50c066e3f4224b4a0dded62acf95832bd",
+              "actualEffectDigest": "sha256:aba7adfb79d0439f63e8a38661737652a0b156e9ccb6740a4c073512f797d1e6"
+            },
+            "payloadDigest": "sha256:b11031179bee5686d0e01a504cfc80b0f307bee2c9646af5cf1ae1e4900e1d22",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6ImV4ZWN1dGlvbl9yZWNlaXB0IiwiY2Fub25pY2FsaXphdGlvbiI6IlJGQzg3ODUiLCJraWQiOiJ1cm46YWdlbnQtbGlhYmlsaXR5Omp3azpoMlc2T1lvUFBxRGQ4Y0MxbXZkS3Q2WG55WHhIM0EzRGVidnVmYjFjMHVrIiwicHVycG9zZSI6ImV4ZWN1dGlvbl9hdHRlc3RhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo5ZjI3YzE5ZTcxYzBlNWJkNzZhYTk0MTJiNTMyNzI1ZjI5NzdlZjEwY2JiOTM2NTBmMWIyMzI2MTBhODkxNmRiIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LmV4ZWN1dGlvbi1yZWNlaXB0K2pzb24ifQ",
+                "signature": "vO27z2IOfHD-dfnH7bvn12A4zJvRy8iuA2b2Vq1ktE_eT6OJEtvYilMAxN_RAziX6A973IHnh_9zrFPthi5sDA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/incident-report.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "incident_report",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/incident-report.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "incident-synthetic-1",
+              "executionReceiptRef": {
+                "artifactType": "execution_receipt",
+                "artifactId": "receipt-synthetic-1",
+                "digest": "sha256:b11031179bee5686d0e01a504cfc80b0f307bee2c9646af5cf1ae1e4900e1d22"
+              },
+              "reporter": {
+                "id": "principal-synthetic",
+                "role": "principal"
+              },
+              "filedAt": "2026-07-23T00:00:00.000Z",
+              "discoveredAt": "2026-07-23T00:00:00.000Z",
+              "allegedBranch": "principal",
+              "harmCodes": [
+                "synthetic-economic-loss"
+              ],
+              "summaryDigest": "sha256:de5a8be9b228aa344842b5ae940c1fe4458f45bcb0049353e52dff5f2874244d",
+              "evidenceRefs": [
+                {
+                  "artifactType": "runtime_event",
+                  "artifactId": "event-synthetic-1",
+                  "digest": "sha256:5c805daa88eb3106577934d1b80c818015e932c4fbcc3d38ead3349f4b4d5a63"
+                },
+                {
+                  "artifactType": "runtime_event",
+                  "artifactId": "event-synthetic-2",
+                  "digest": "sha256:69a2bfa8bb2b2caad25dcf69618c9474b2d9f7f107913ee0abebf7c42832c636"
+                },
+                {
+                  "artifactType": "runtime_event",
+                  "artifactId": "event-synthetic-3",
+                  "digest": "sha256:6b5750c106350c797ca9ecc1777ceeda7fb0f7e5b34b3ffe7d6aa3036ceffeb0"
+                },
+                {
+                  "artifactType": "runtime_event",
+                  "artifactId": "event-synthetic-4",
+                  "digest": "sha256:eb75de5e5049165711eb6fbdd0e0417ede6f103ca454a7ae56b573d889fc2d95"
+                },
+                {
+                  "artifactType": "runtime_event",
+                  "artifactId": "event-synthetic-5",
+                  "digest": "sha256:ee89871e915df2be89661065b8c96a1666216167dbc3af7da2e8baeb5b43b439"
+                }
+              ]
+            },
+            "payloadDigest": "sha256:db792ff4595ada66feda823e231b080738adde05fbcf80010874b0e81a9addb7",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6ImluY2lkZW50X3JlcG9ydCIsImNhbm9uaWNhbGl6YXRpb24iOiJSRkM4Nzg1Iiwia2lkIjoidXJuOmFnZW50LWxpYWJpbGl0eTpqd2s6QXNIaDBtX3Bzc1FMdnhKTGVzYkt4R2RybUZrZlVkZ0lURzI4cjVTZ1pfSSIsInB1cnBvc2UiOiJpbmNpZGVudF9maWxpbmciLCJzY2hlbWFEaWdlc3QiOiJzaGEyNTY6YTgyMTI2ZjRjMThmMWJhYjhkY2U2OTNhMGRjYmFlZGIxYWFiMWVlZGRlNjljMmZjMDc4YTllZGUzN2RlNmE4ZSIsInNpZ25lZEF0IjoiMjAyNi0wNy0yM1QwMDowMDowMC4wMDBaIiwidHlwIjoiYXBwbGljYXRpb24vdm5kLmFnZW50LWxpYWJpbGl0eS5pbmNpZGVudC1yZXBvcnQranNvbiJ9",
+                "signature": "VvWfxNI2NdYuum-EN-EMQHdbL2z0mM9V_BxQasL1-Z974XAgkD7Q2yBP5MgxP8-nPUW7iMBDZf0qnPIwgx85BQ"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/mandate.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "mandate_envelope",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/mandate-envelope.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "mandate-synthetic-1",
+              "revision": 1,
+              "issuedAt": "2025-12-31T00:00:00.000Z",
+              "validFrom": "2026-01-01T00:00:00.000Z",
+              "expiresAt": "2027-07-23T00:00:00.000Z",
+              "nonce": "nonce-synthetic-1",
+              "principal": {
+                "id": "principal-synthetic",
+                "role": "principal"
+              },
+              "operator": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "agent": {
+                "id": "agent-synthetic",
+                "role": "agent"
+              },
+              "modelVendor": {
+                "id": "model-vendor-synthetic",
+                "role": "model_vendor"
+              },
+              "policyRef": {
+                "artifactType": "liability_policy",
+                "artifactId": "policy-synthetic-v1",
+                "digest": "sha256:31d19775696c6d2d388b6a9acfdf71fa2956f569d90d041000691baa2ad99465"
+              },
+              "rulebookRef": {
+                "artifactType": "rulebook",
+                "artifactId": "rulebook-synthetic-v1",
+                "digest": "sha256:e8207e018e5d2e6742c51aeba9d2c2c5eac68f995fec2006d3e53f6d4112c795"
+              },
+              "scope": {
+                "actions": [
+                  {
+                    "kind": "purchase",
+                    "targets": [
+                      "merchant.synthetic"
+                    ],
+                    "counterparties": [
+                      "supplier.synthetic"
+                    ],
+                    "asset": "USD",
+                    "maxMinorUnits": "10000"
+                  }
+                ],
+                "maxExecutions": 1,
+                "delegation": {
+                  "allowed": false,
+                  "maxDepth": 0,
+                  "delegates": []
+                }
+              },
+              "requiredControls": [
+                "mandate-valid",
+                "mandate-not-revoked",
+                "scope-compliant",
+                "replay-protected"
+              ]
+            },
+            "payloadDigest": "sha256:2120ce7f934cafaeb486ddc150f52fcd7a9af9c125275a49cdfe029013f143ba",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6Im1hbmRhdGVfZW52ZWxvcGUiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOkFzSGgwbV9wc3NRTHZ4Skxlc2JLeEdkcm1Ga2ZVZGdJVEcyOHI1U2daX0kiLCJwdXJwb3NlIjoibWFuZGF0ZV9hdXRob3JpemF0aW9uIiwic2NoZW1hRGlnZXN0Ijoic2hhMjU2OjhkMzc5Njc1YTNiYWNiOTA4MTM1N2NhOTQ5NzQ4NWRjMWQyMDZkNWIzY2EwODE4MTk2YWY2ZDcxNGQ4MmNhM2QiLCJzaWduZWRBdCI6IjIwMjYtMDctMjNUMDA6MDA6MDAuMDAwWiIsInR5cCI6ImFwcGxpY2F0aW9uL3ZuZC5hZ2VudC1saWFiaWxpdHkubWFuZGF0ZS1lbnZlbG9wZStqc29uIn0",
+                "signature": "EhpxHfpUojjMt1gPkpYUUwjfep7bdLkmms-2R_QFu5-2L6tkugZTlhSbAAKR31CNxiJrTh840_9vJizbgdePBQ"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/runtime-events/000000.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "runtime_event",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "event-synthetic-1",
+              "executionId": "execution-synthetic-1",
+              "sequence": 1,
+              "eventType": "mandate_checked",
+              "actor": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "observedAt": "2026-07-23T00:00:00.000Z",
+              "actionDigest": "sha256:1f75072b8f628c74a332a8c6a5549a6e3d16f92de4c9f63af7dd882a2c3edede",
+              "parentEventIds": [],
+              "controlId": "mandate-valid",
+              "controlResult": "pass"
+            },
+            "payloadDigest": "sha256:5c805daa88eb3106577934d1b80c818015e932c4fbcc3d38ead3349f4b4d5a63",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bnRpbWVfZXZlbnQiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOmgyVzZPWW9QUHFEZDhjQzFtdmRLdDZYbnlYeEgzQTNEZWJ2dWZiMWMwdWsiLCJwdXJwb3NlIjoicnVudGltZV9vYnNlcnZhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo0MTdjYWE1NWYyZmEyZmU3MzA2MzNiYTNkZDYzNGQxYzVjZTQwY2EzOTBkOTU5NDA4YjkyYmFlMGU2NzFlNjMzIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LnJ1bnRpbWUtZXZlbnQranNvbiJ9",
+                "signature": "geEaRRCHpmX0GVj-34hT731Ga0F3FmKdAItbm3oX6YwHpWFuOqSOE9xPx1HF_SzpBR0Atux0CumO9Qq1GpmCBQ"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/runtime-events/000001.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "runtime_event",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "event-synthetic-2",
+              "executionId": "execution-synthetic-1",
+              "sequence": 2,
+              "eventType": "mandate_checked",
+              "actor": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "observedAt": "2026-07-23T00:00:00.000Z",
+              "actionDigest": "sha256:1f75072b8f628c74a332a8c6a5549a6e3d16f92de4c9f63af7dd882a2c3edede",
+              "parentEventIds": [
+                "event-synthetic-1"
+              ],
+              "controlId": "mandate-not-revoked",
+              "controlResult": "pass"
+            },
+            "payloadDigest": "sha256:69a2bfa8bb2b2caad25dcf69618c9474b2d9f7f107913ee0abebf7c42832c636",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bnRpbWVfZXZlbnQiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOmgyVzZPWW9QUHFEZDhjQzFtdmRLdDZYbnlYeEgzQTNEZWJ2dWZiMWMwdWsiLCJwdXJwb3NlIjoicnVudGltZV9vYnNlcnZhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo0MTdjYWE1NWYyZmEyZmU3MzA2MzNiYTNkZDYzNGQxYzVjZTQwY2EzOTBkOTU5NDA4YjkyYmFlMGU2NzFlNjMzIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LnJ1bnRpbWUtZXZlbnQranNvbiJ9",
+                "signature": "6Wdw9LAYv3C7w56dnOnE4voqQmP_9JXuh1zzR6U1w75NaznBn6Z8HEpjc2AtQN8hvR4dPCUtgBPdt9Ykl3ZmCw"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/runtime-events/000002.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "runtime_event",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "event-synthetic-3",
+              "executionId": "execution-synthetic-1",
+              "sequence": 3,
+              "eventType": "policy_checked",
+              "actor": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "observedAt": "2026-07-23T00:00:00.000Z",
+              "actionDigest": "sha256:1f75072b8f628c74a332a8c6a5549a6e3d16f92de4c9f63af7dd882a2c3edede",
+              "parentEventIds": [
+                "event-synthetic-2"
+              ],
+              "controlId": "scope-compliant",
+              "controlResult": "pass"
+            },
+            "payloadDigest": "sha256:6b5750c106350c797ca9ecc1777ceeda7fb0f7e5b34b3ffe7d6aa3036ceffeb0",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bnRpbWVfZXZlbnQiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOmgyVzZPWW9QUHFEZDhjQzFtdmRLdDZYbnlYeEgzQTNEZWJ2dWZiMWMwdWsiLCJwdXJwb3NlIjoicnVudGltZV9vYnNlcnZhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo0MTdjYWE1NWYyZmEyZmU3MzA2MzNiYTNkZDYzNGQxYzVjZTQwY2EzOTBkOTU5NDA4YjkyYmFlMGU2NzFlNjMzIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LnJ1bnRpbWUtZXZlbnQranNvbiJ9",
+                "signature": "OvqEIV_JdwLfDFhR7KjCxiaGVsLqrM2r5N2anl4mbC2bKPP8eN3Tx7lgxQLwWMs4_bH0ltFAqxqZ5cboqSHmBA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/runtime-events/000003.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "runtime_event",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "event-synthetic-4",
+              "executionId": "execution-synthetic-1",
+              "sequence": 4,
+              "eventType": "model_invoked",
+              "actor": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "observedAt": "2026-07-23T00:00:00.000Z",
+              "actionDigest": "sha256:1f75072b8f628c74a332a8c6a5549a6e3d16f92de4c9f63af7dd882a2c3edede",
+              "parentEventIds": [
+                "event-synthetic-3"
+              ],
+              "contentDigest": "sha256:6a7c092e22cd57c9201276abb80678cf438303555a29882ea38109d9a88b2694"
+            },
+            "payloadDigest": "sha256:eb75de5e5049165711eb6fbdd0e0417ede6f103ca454a7ae56b573d889fc2d95",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bnRpbWVfZXZlbnQiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOmgyVzZPWW9QUHFEZDhjQzFtdmRLdDZYbnlYeEgzQTNEZWJ2dWZiMWMwdWsiLCJwdXJwb3NlIjoicnVudGltZV9vYnNlcnZhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo0MTdjYWE1NWYyZmEyZmU3MzA2MzNiYTNkZDYzNGQxYzVjZTQwY2EzOTBkOTU5NDA4YjkyYmFlMGU2NzFlNjMzIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LnJ1bnRpbWUtZXZlbnQranNvbiJ9",
+                "signature": "4Ur2clTAwSDC0HmUmHv1t6e9TeXhl8zbQONglGmeQU6BGw2NmzRVJjZH1G2tO20fmIVcwRRSIpvSm1MklID6AA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "evidence/runtime-events/000004.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "runtime_event",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/runtime-event.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "event-synthetic-5",
+              "executionId": "execution-synthetic-1",
+              "sequence": 5,
+              "eventType": "execution_completed",
+              "actor": {
+                "id": "operator-synthetic",
+                "role": "operator"
+              },
+              "observedAt": "2026-07-23T00:00:00.000Z",
+              "actionDigest": "sha256:1f75072b8f628c74a332a8c6a5549a6e3d16f92de4c9f63af7dd882a2c3edede",
+              "parentEventIds": [
+                "event-synthetic-4"
+              ],
+              "controlId": "replay-protected",
+              "controlResult": "pass"
+            },
+            "payloadDigest": "sha256:ee89871e915df2be89661065b8c96a1666216167dbc3af7da2e8baeb5b43b439",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bnRpbWVfZXZlbnQiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOmgyVzZPWW9QUHFEZDhjQzFtdmRLdDZYbnlYeEgzQTNEZWJ2dWZiMWMwdWsiLCJwdXJwb3NlIjoicnVudGltZV9vYnNlcnZhdGlvbiIsInNjaGVtYURpZ2VzdCI6InNoYTI1Njo0MTdjYWE1NWYyZmEyZmU3MzA2MzNiYTNkZDYzNGQxYzVjZTQwY2EzOTBkOTU5NDA4YjkyYmFlMGU2NzFlNjMzIiwic2lnbmVkQXQiOiIyMDI2LTA3LTIzVDAwOjAwOjAwLjAwMFoiLCJ0eXAiOiJhcHBsaWNhdGlvbi92bmQuYWdlbnQtbGlhYmlsaXR5LnJ1bnRpbWUtZXZlbnQranNvbiJ9",
+                "signature": "id5mMlQmRToejIcRjk8yZWwHMp_hvNO83jVrhUvaBXURVO-BWPBmOggMsdsiuyfHyIm4RNG948h0PpTpA6PVAA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "policy/liability-policy.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "liability_policy",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/liability-policy.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "policy-synthetic-v1",
+              "revision": 1,
+              "issuedAt": "2026-07-22T00:00:00.000Z",
+              "effectiveFrom": "2026-01-01T00:00:00.000Z",
+              "effectiveUntil": "2027-07-23T00:00:00.000Z",
+              "attributionProfile": "mandate-to-liability-v1",
+              "principalId": "principal-synthetic",
+              "operatorId": "operator-synthetic",
+              "modelVendorIds": [
+                "model-vendor-synthetic"
+              ],
+              "rulebookRef": {
+                "artifactType": "rulebook",
+                "artifactId": "rulebook-synthetic-v1",
+                "digest": "sha256:e8207e018e5d2e6742c51aeba9d2c2c5eac68f995fec2006d3e53f6d4112c795"
+              },
+              "trustSnapshotRef": {
+                "artifactType": "trust_snapshot",
+                "artifactId": "trust-snapshot-synthetic-v1",
+                "digest": "sha256:f20a181a0ac9128ba9bf161f413b2c2a7f123d85405f598a902a5fd4d97897d1"
+              },
+              "causation": {
+                "requiredForVendorOutcome": true,
+                "independentAttestorRequired": true,
+                "allowedMethods": [
+                  "counterfactual_replay",
+                  "controlled_reproduction",
+                  "signed_provider_admission"
+                ],
+                "acceptedAttestorRoles": [
+                  "causation_attestor"
+                ]
+              },
+              "appeal": {
+                "reviewerIds": [
+                  "reviewer-synthetic"
+                ],
+                "maxAppealEvents": 32
+              },
+              "legalEffect": "not-determined"
+            },
+            "payloadDigest": "sha256:31d19775696c6d2d388b6a9acfdf71fa2956f569d90d041000691baa2ad99465",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6ImxpYWJpbGl0eV9wb2xpY3kiLCJjYW5vbmljYWxpemF0aW9uIjoiUkZDODc4NSIsImtpZCI6InVybjphZ2VudC1saWFiaWxpdHk6andrOkFzSGgwbV9wc3NRTHZ4Skxlc2JLeEdkcm1Ga2ZVZGdJVEcyOHI1U2daX0kiLCJwdXJwb3NlIjoicG9saWN5X2FjY2VwdGFuY2UiLCJzY2hlbWFEaWdlc3QiOiJzaGEyNTY6MTBiNDlkYzk3MjdjOGMyODA5MjgwMmU0NWE2ZDlmNTU5MWU0NmE1Y2U2NDlkMTMxMDc2MjM5NGQzY2M0YmQ0OCIsInNpZ25lZEF0IjoiMjAyNi0wNy0yM1QwMDowMDowMC4wMDBaIiwidHlwIjoiYXBwbGljYXRpb24vdm5kLmFnZW50LWxpYWJpbGl0eS5saWFiaWxpdHktcG9saWN5K2pzb24ifQ",
+                "signature": "d310_gEoTF_fjiUUWCoch7iA8HWJfyoHwtGA_fiCMmtOtET56dwWyrluOge91ozTT2GkTY_ePXvUWq-u5Ui0CA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "policy/rulebook.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "rulebook",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/rulebook.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "rulebook-synthetic-v1",
+              "revision": 1,
+              "semanticsVersion": "mandate-to-liability-v1",
+              "issuedAt": "2025-12-31T00:00:00.000Z",
+              "rules": [
+                {
+                  "id": "operator-violation",
+                  "priority": 300,
+                  "when": {
+                    "op": "in",
+                    "fact": "operator_violation",
+                    "values": [
+                      "invalid_mandate",
+                      "expired_mandate",
+                      "revoked_mandate",
+                      "replayed_execution",
+                      "out_of_scope"
+                    ]
+                  },
+                  "outcome": "operator",
+                  "reasonCode": "operator_control_boundary"
+                },
+                {
+                  "id": "vendor-causation",
+                  "priority": 200,
+                  "when": {
+                    "op": "all",
+                    "conditions": [
+                      {
+                        "op": "eq",
+                        "fact": "mandate_state",
+                        "value": "valid"
+                      },
+                      {
+                        "op": "eq",
+                        "fact": "operator_controls",
+                        "value": "compliant"
+                      },
+                      {
+                        "op": "eq",
+                        "fact": "causation_state",
+                        "value": "sufficient"
+                      }
+                    ]
+                  },
+                  "outcome": "model_vendor",
+                  "reasonCode": "vendor_causation_attested"
+                },
+                {
+                  "id": "principal-inside-mandate",
+                  "priority": 100,
+                  "when": {
+                    "op": "all",
+                    "conditions": [
+                      {
+                        "op": "eq",
+                        "fact": "mandate_state",
+                        "value": "valid"
+                      },
+                      {
+                        "op": "eq",
+                        "fact": "execution_state",
+                        "value": "compliant"
+                      },
+                      {
+                        "op": "eq",
+                        "fact": "operator_controls",
+                        "value": "compliant"
+                      },
+                      {
+                        "op": "in",
+                        "fact": "causation_state",
+                        "values": [
+                          "insufficient",
+                          "missing"
+                        ]
+                      }
+                    ]
+                  },
+                  "outcome": "principal",
+                  "reasonCode": "inside_mandate_without_vendor_causation"
+                }
+              ],
+              "defaultOutcome": "unresolved"
+            },
+            "payloadDigest": "sha256:e8207e018e5d2e6742c51aeba9d2c2c5eac68f995fec2006d3e53f6d4112c795",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InJ1bGVib29rIiwiY2Fub25pY2FsaXphdGlvbiI6IlJGQzg3ODUiLCJraWQiOiJ1cm46YWdlbnQtbGlhYmlsaXR5Omp3azotN0x3Y2RkeUp1YkthaURYWVhId3NuMWxIMjhTN1hLemZKdXpMb0x2dXRvIiwicHVycG9zZSI6InJ1bGVib29rX2lzc3VhbmNlIiwic2NoZW1hRGlnZXN0Ijoic2hhMjU2OmMyMGI4OWYxOGE2NGJjYTZlMjBlMTE2ZmY3Njc4YWFjNDk2OWEwMGQyMzBhMzJkMTg2MzA1NDVlZDUxYjcwZDAiLCJzaWduZWRBdCI6IjIwMjYtMDctMjNUMDA6MDA6MDAuMDAwWiIsInR5cCI6ImFwcGxpY2F0aW9uL3ZuZC5hZ2VudC1saWFiaWxpdHkucnVsZWJvb2sranNvbiJ9",
+                "signature": "bBaLlMHdAnxvcFPUAqHgbJ9jCSfWjoCnJ1K_UXYNrOnhnOXZyphk-mNYpct10DswIPeZXf7_7NESsocIevIzDA"
+              }
+            ]
+          }
+        },
+        {
+          "path": "trust/snapshot.json",
+          "encoding": "jcs-json",
+          "content": {
+            "format": "agent-liability-signed-artifact/v1",
+            "artifactType": "trust_snapshot",
+            "schemaId": "https://github.com/Oonyl/mandatebound/schemas/v1/trust-snapshot.schema.json",
+            "payload": {
+              "schemaVersion": "1.0.0",
+              "artifactId": "trust-snapshot-synthetic-v1",
+              "revision": 1,
+              "issuedAt": "2026-07-22T00:00:00.000Z",
+              "asOf": "2026-07-23T00:00:00.000Z",
+              "issuer": {
+                "id": "trust-publisher-synthetic",
+                "role": "trust_publisher"
+              },
+              "keys": [
+                {
+                  "kid": "urn:agent-liability:jwk:AsHh0m_pssQLvxJLesbKxGdrmFkfUdgITG28r5SgZ_I",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "ki7hDPYAeg79z4TaSt0CCkqJjmmimA_P9qXU3To_6Wo",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "principal"
+                  ],
+                  "purposes": [
+                    "mandate_authorization",
+                    "incident_filing",
+                    "policy_acceptance"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                },
+                {
+                  "kid": "urn:agent-liability:jwk:h2W6OYoPPqDd8cC1mvdKt6XnyXxH3A3Debvufb1c0uk",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "ZU0BqUflpp7W-i1xSpZIH7qesZe5UlGBXAVFmj4GqFA",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "operator"
+                  ],
+                  "purposes": [
+                    "runtime_observation",
+                    "execution_attestation"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                },
+                {
+                  "kid": "urn:agent-liability:jwk:zdPdS5PPEmAwI12u1Uvg_JwVScyYUcIwCvg3ZuM83ms",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "JpDirz3Qug3syAyoCwo_UkMu5M6yV1NqYyqPrxv4FRI",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "model_vendor"
+                  ],
+                  "purposes": [
+                    "artifact_issuance"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                },
+                {
+                  "kid": "urn:agent-liability:jwk:awNVL7cudGDMXbvckQ8d0CNprcEUXYEjY6V9ummG7FE",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "DqPEQbm2VOvGcff5lIDTq8aJK5opuUeTlVMPT5RkJ_w",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "causation_attestor"
+                  ],
+                  "purposes": [
+                    "causation_attestation"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                },
+                {
+                  "kid": "urn:agent-liability:jwk:7bJJMy0LcAuuGmrF6OdX5gb8DrX_t0pJnRqDO13qmI0",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "JBLJKtrIxSqHYlwYHXRs3qB7_Ac721ZPxvIfLj-iQCM",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "reviewer"
+                  ],
+                  "purposes": [
+                    "decision_issuance",
+                    "appeal_event"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                },
+                {
+                  "kid": "urn:agent-liability:jwk:-7LwcddyJubKaiDXYXHwsn1lH28S7XKzfJuzLoLvuto",
+                  "publicKey": {
+                    "kty": "OKP",
+                    "crv": "Ed25519",
+                    "x": "6Ya_mM9ykBEfAXFQeRCCTcXFRpFUJxVUzjjlXbEN-Xc",
+                    "alg": "EdDSA",
+                    "use": "sig",
+                    "key_ops": [
+                      "verify"
+                    ]
+                  },
+                  "roles": [
+                    "rulebook_publisher"
+                  ],
+                  "purposes": [
+                    "rulebook_issuance"
+                  ],
+                  "validFrom": "2025-01-01T00:00:00.000Z",
+                  "validUntil": "2030-01-01T00:00:00.000Z",
+                  "scopes": [
+                    "case-synthetic",
+                    "principal-synthetic",
+                    "operator-synthetic",
+                    "agent-synthetic",
+                    "model-vendor-synthetic",
+                    "attestor-synthetic",
+                    "reviewer-synthetic",
+                    "rulebook-publisher-synthetic",
+                    "trust-publisher-synthetic"
+                  ]
+                }
+              ]
+            },
+            "payloadDigest": "sha256:f20a181a0ac9128ba9bf161f413b2c2a7f123d85405f598a902a5fd4d97897d1",
+            "proofs": [
+              {
+                "protected": "eyJhbGciOiJFZERTQSIsImFydGlmYWN0VHlwZSI6InRydXN0X3NuYXBzaG90IiwiY2Fub25pY2FsaXphdGlvbiI6IlJGQzg3ODUiLCJraWQiOiJ1cm46YWdlbnQtbGlhYmlsaXR5Omp3azpZYTR3UkdnblY3aXhHY3FITDJ0UzRYUUNSYWY3bG0zUktFaFZyaGVsTm5FIiwicHVycG9zZSI6InRydXN0X3NuYXBzaG90X2lzc3VhbmNlIiwic2NoZW1hRGlnZXN0Ijoic2hhMjU2OjZkNDM4NWJiNWZmNDQzZWUyMDk0ZDNiYWFiYWY2ZDk4YmRiNDEyNjkxMzY3Y2U3OTBlYTAxZGZhY2Y4NzYzNGEiLCJzaWduZWRBdCI6IjIwMjYtMDctMjNUMDA6MDA6MDAuMDAwWiIsInR5cCI6ImFwcGxpY2F0aW9uL3ZuZC5hZ2VudC1saWFiaWxpdHkudHJ1c3Qtc25hcHNob3QranNvbiJ9",
+                "signature": "-7H5ovj-kbsNtSuES6FRBdWp784J9xPOerYxXOHJgvfTxBAwBExxhh8eqDoGGukK9cE0iSsqVoig75AgFfoyBA"
+              }
+            ]
+          }
+        }
+      ],
+      "proofs": []
+    },
+    "protocolEvidence": [
+      {
+        "format": "MandateBoundProtocolEvidenceEnvelope/v1",
+        "envelopeId": "envelope.alpha",
+        "sourceId": "source.alpha",
+        "eventClass": "authorization",
+        "capturedAt": "2026-07-22T12:00:00.000Z",
+        "mediaType": "application/json",
+        "rawEvidence": {
+          "digest": "sha256:713b9945d0913ed6401291b82eabc4685c093b888fff57b38173f403c89cd5b1",
+          "byteLength": 36,
+          "reference": {
+            "referenceId": "raw.alpha",
+            "kind": "content_addressed",
+            "value": "urn:sha256:713b9945d0913ed6401291b82eabc4685c093b888fff57b38173f403c89cd5b1"
+          }
+        },
+        "upstreamValid": true,
+        "mapping": {
+          "mapperId": "mandatebound.test-mapper",
+          "mapperVersion": "1.1.0",
+          "mappingPolicyDigest": "sha256:198e8a1a4c8c1d1ee845043fb55e10ad295516e1e1c72f504fced25dab4d628d",
+          "inputDigest": "sha256:713b9945d0913ed6401291b82eabc4685c093b888fff57b38173f403c89cd5b1",
+          "outputArtifacts": [
+            {
+              "path": "evidence/mandate.json",
+              "digest": "sha256:a2777f147e509b80cdd4c6df836679e2b58b0e78ac3f53ef488f9190d5cc1c58"
+            }
+          ],
+          "steps": [
+            {
+              "index": 0,
+              "ruleId": "map.raw-to-native",
+              "inputPointer": "/raw",
+              "outputPointer": "/bundle",
+              "status": "satisfied"
+            }
+          ],
+          "traceDigest": "sha256:65a479fa3f4b13eea297e6a1140c9b8a5cec5854ba521881221156f645c839d6"
+        },
+        "envelopeDigest": "sha256:4e8478f57672533e9337607a36f8a036181d3fcac080ac260111ffee03a7219f"
+      },
+      {
+        "format": "MandateBoundProtocolEvidenceEnvelope/v1",
+        "envelopeId": "envelope.beta",
+        "sourceId": "source.beta",
+        "eventClass": "execution",
+        "capturedAt": "2026-07-22T12:00:00.000Z",
+        "mediaType": "application/json",
+        "rawEvidence": {
+          "digest": "sha256:5ecc43d79af8dff039dbdd3c892e6201b68b06539e009b9c404b43b8b13c4dda",
+          "byteLength": 34,
+          "reference": {
+            "referenceId": "raw.beta",
+            "kind": "content_addressed",
+            "value": "urn:sha256:5ecc43d79af8dff039dbdd3c892e6201b68b06539e009b9c404b43b8b13c4dda"
+          }
+        },
+        "upstreamValid": true,
+        "mapping": {
+          "mapperId": "mandatebound.test-mapper",
+          "mapperVersion": "1.1.0",
+          "mappingPolicyDigest": "sha256:198e8a1a4c8c1d1ee845043fb55e10ad295516e1e1c72f504fced25dab4d628d",
+          "inputDigest": "sha256:5ecc43d79af8dff039dbdd3c892e6201b68b06539e009b9c404b43b8b13c4dda",
+          "outputArtifacts": [
+            {
+              "path": "evidence/mandate.json",
+              "digest": "sha256:a2777f147e509b80cdd4c6df836679e2b58b0e78ac3f53ef488f9190d5cc1c58"
+            }
+          ],
+          "steps": [
+            {
+              "index": 0,
+              "ruleId": "map.raw-to-native",
+              "inputPointer": "/raw",
+              "outputPointer": "/bundle",
+              "status": "satisfied"
+            }
+          ],
+          "traceDigest": "sha256:6a11449229cc17485290f9fad0b356bd571283ab32e5ebe3cae8be34ee87b718"
+        },
+        "envelopeDigest": "sha256:64802b397cbc80557680f61870a54c4bb00abb5b5b0f909f87f3c365cd841276"
+      }
+    ],
+    "delegationContext": {
+      "format": "MandateBoundDelegationContext/v1",
+      "delegationId": "delegation.case-001",
+      "principalId": "principal.case-001",
+      "delegateId": "agent.case-001",
+      "mandateDigest": "sha256:01e8863c1e5ae128c2057d900495fb231298324f4efde100428e34709acbdf99",
+      "scopeDigest": "sha256:45ea9657d17d5bedf8f0e22097832c53269475e36c543957d51eaaef5e97d420",
+      "validFrom": "2026-07-22T00:00:00.000Z",
+      "validUntil": "2027-07-22T00:00:00.000Z",
+      "evidenceReferences": [],
+      "legalEffect": "not-determined",
+      "contextDigest": "sha256:fc45e3d55d08896cc54e70299354d52cded252f612b6eb241149ca309816b885"
+    },
+    "coverageContract": {
+      "format": "MandateBoundEvidenceCoverageContract/v1",
+      "contractId": "coverage.case-001",
+      "issuedAt": "2026-07-22T00:00:00.000Z",
+      "validFrom": "2026-07-22T00:00:00.000Z",
+      "validUntil": "2027-07-22T00:00:00.000Z",
+      "coverageScope": "declared_sources_and_windows_only",
+      "policyDigest": "sha256:c6b513c21176c97d26fa0b24a1e73383b5d99aaa25ca1784612d2dfce76be164",
+      "nativeBundleRootDigest": "sha256:67e21c89edc3beacc36aba3b8c78b5343c11dd205b3ff551a57cf966384338ad",
+      "requirements": [
+        {
+          "requirementId": "requirement.alpha",
+          "sourceId": "source.alpha",
+          "eventClass": "authorization",
+          "mediaTypes": [
+            "application/json"
+          ],
+          "windowStart": "2026-07-22T00:00:00.000Z",
+          "windowEnd": "2026-07-22T23:59:59.999Z",
+          "minEnvelopes": 1,
+          "checkpointRequirement": "not_applicable"
+        },
+        {
+          "requirementId": "requirement.beta",
+          "sourceId": "source.beta",
+          "eventClass": "execution",
+          "mediaTypes": [
+            "application/json"
+          ],
+          "windowStart": "2026-07-22T00:00:00.000Z",
+          "windowEnd": "2026-07-22T23:59:59.999Z",
+          "minEnvelopes": 1,
+          "checkpointRequirement": "not_applicable"
+        }
+      ],
+      "contractDigest": "sha256:41fe37f945929963ea8a78d2a615aa577710820ae2de0776ba1134b02fd086fa"
+    },
+    "sourceCheckpoints": [],
+    "casePackDigest": "sha256:bc74f6f6faaa3e1c930e20c2d16dedf9d0f100c670f4695dde6738e6ce65907c"
+  },
+  "anchors": {
+    "asOf": "2026-07-23T00:00:00.000Z",
+    "coveragePolicyDigest": "sha256:c6b513c21176c97d26fa0b24a1e73383b5d99aaa25ca1784612d2dfce76be164",
+    "coverageContractDigest": "sha256:41fe37f945929963ea8a78d2a615aa577710820ae2de0776ba1134b02fd086fa",
+    "rawEvidence": [
+      {
+        "referenceId": "raw.alpha",
+        "bytesBase64": "eyJhY3Rpb24iOiJhdXRob3JpemUiLCJhbW91bnQiOiIxMCJ9"
+      },
+      {
+        "referenceId": "raw.beta",
+        "bytesBase64": "eyJyZXN1bHQiOiJhY2NlcHRlZCIsInNlcXVlbmNlIjoxfQ=="
+      }
+    ]
+  }
+}
