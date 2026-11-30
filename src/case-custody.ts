@@ -1,0 +1,183 @@
+import { constants } from "node:fs";
+import { link, lstat, mkdir, open, opendir, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { canonicalBytes, isSha256Digest } from "./canonical.js";
+import { actOnGovernanceCase, GovernanceError, governanceEventHead, handoffGovernanceCase,
+  refreshGovernanceCase, verifyGovernanceJournal, type CaseFile } from "./case-governance.js";
+import type { CaseAssessmentInput } from "./operator.js";
+import { StoreError } from "./store.js";
+import { parseStrictJson } from "./strict-json.js";
+
+const MAX_BYTES = 1_048_576;
+const MAX_RECORDS = 512;
+const pattern = /^\d{4}\.json$/u;
+const staging = /^\.pending-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/u;
+const slot = (n: number) => String(n).padStart(4, "0") + ".json";
+const code = (e: unknown) => (e as NodeJS.ErrnoException | null)?.code;
+const invalid = () => new GovernanceError(false, "Invalid local custody journal.");
+const conflict = () => new GovernanceError(true, "A different revision occupies this head, or the supplied head is stale.");
+const unavailable = () => new StoreError("ALB_STORE_OPEN", "Local custody directory unavailable.");
+
+// The custodian controls this directory and its ancestry. Symlinks and special files
+// are never accepted as journals. Staging debris does not occupy a revision.
+async function slots(directory: string): Promise<number> {
+  if (!(await lstat(directory)).isDirectory()) throw invalid();
+  const names: string[] = [];
+  const dir = await opendir(directory);
+  for await (const entry of dir) {
+    if (staging.test(entry.name)) continue;
+    if (!pattern.test(entry.name) || !entry.isFile() || names.length >= MAX_RECORDS) throw invalid();
+    names.push(entry.name);
+  }
+  names.sort();
+  if (names.some((name, i) => name !== slot(i))) throw invalid();
+  return names.length;
+}
+
+async function readSlot(directory: string, index: number, remaining: number) {
+  const path = join(directory, slot(index));
+  const stat = await lstat(path);
+  if (!stat.isFile() || stat.size > Math.min(remaining, MAX_BYTES)) throw invalid();
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const actual = await handle.stat();
+    if (!actual.isFile() || actual.size !== stat.size || actual.dev !== stat.dev || actual.ino !== stat.ino) throw invalid();
+    const bytes = Buffer.alloc(stat.size + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, used, bytes.length - used, used);
+      if (!bytesRead) break;
+      used += bytesRead;
+    }
+    if (used !== stat.size) throw invalid();
+    let record: unknown;
+    try {
+      record = parseStrictJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used)));
+    } catch { throw invalid(); }
+    return { record, size: used };
+  } finally { await handle.close(); }
+}
+
+async function syncDirectory(path: string) {
+  if (process.platform === "win32") return; // Node cannot flush a directory handle on Windows.
+  const handle = await open(path, "r");
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+
+// A hard link to a fully written inode reserves a revision atomically on supported
+// local filesystems. The caller examines an occupied slot to distinguish replay.
+async function publish(directory: string, index: number, record: unknown) {
+  const bytes = canonicalBytes(record);
+  const temp = join(directory, ".pending-" + randomUUID());
+  const handle = await open(temp, "wx", 0o600);
+  try {
+    try { await handle.writeFile(bytes); await handle.sync(); }
+    finally { await handle.close(); }
+    try { await link(temp, join(directory, slot(index))); }
+    catch (error) {
+      if (code(error) !== "EEXIST") throw error;
+      await syncDirectory(directory);
+      return false;
+    }
+    await syncDirectory(directory);
+    return true;
+  } finally { await unlink(temp).catch(() => undefined); }
+}
+
+type Position = { head: string; length: number };
+async function history(directory: string) {
+  const count = await slots(directory);
+  if (count === 0) throw unavailable();
+  // One full starting case plus subsequent events. Per-record envelopes add under
+  // 256 bytes per event to the canonical case's existing 1 MiB limit.
+  let remaining = MAX_BYTES + MAX_RECORDS * 256;
+  const start = await readSlot(directory, 0, remaining);
+  remaining -= start.size;
+  const startHead = (start.record as Partial<CaseFile> | null)?.head;
+  const first = verifyGovernanceJournal(start.record, startHead);
+  const events = [...first.events];
+  const positions: Position[] = [{ head: first.head, length: events.length }];
+  let head = first.head;
+  for (let i = 1; i < count; i++) {
+    const { record, size } = await readSlot(directory, i, remaining);
+    remaining -= size;
+    const entry = record as { previous?: unknown; head?: unknown; event?: CaseFile["events"][number] } | null;
+    if (!entry || Object.keys(entry).length !== 3 || entry.previous !== head || !entry.event
+      || !isSha256Digest(entry.head) || governanceEventHead(head, entry.event) !== entry.head) throw invalid();
+    head = entry.head;
+    events.push(entry.event);
+    positions.push({ head, length: events.length });
+  }
+  return { file: verifyGovernanceJournal({ format: first.format, events, head }, head), positions };
+}
+function receipt(committedHead: string, replayed: boolean) {
+  return { format: "MandateBoundCustodyReceipt/v1", committedHead, replayed };
+}
+async function filesystem<T>(work: () => Promise<T>) {
+  try { return await work(); } catch (error) {
+    if (error instanceof GovernanceError || error instanceof StoreError) throw error;
+    if (typeof code(error) === "string" && !code(error)?.startsWith("ALB_")) throw unavailable();
+    throw error;
+  }
+}
+
+export async function initializeCustody(directory: string, caseFile: unknown, pin: unknown, evidence: CaseAssessmentInput) {
+  const verified = handoffGovernanceCase(caseFile, pin, evidence);
+  return filesystem(async () => {
+    try { await mkdir(directory, { mode: 0o700 }); }
+    catch (error) { if (code(error) !== "EEXIST") throw error; }
+    await syncDirectory(dirname(directory));
+    const count = await slots(directory);
+    if (count === 0 && await publish(directory, 0, caseFile)) return receipt(verified.head, false);
+    const { positions } = await history(directory);
+    if (positions[0]?.head !== verified.head) throw conflict();
+    await syncDirectory(directory);
+    return receipt(verified.head, true);
+  });
+}
+
+type Mutation = { kind: "act"; event: unknown } | { kind: "refresh"; evidence: CaseAssessmentInput; actor: unknown; at: unknown; reason: unknown };
+export async function transactCustody(directory: string, pin: unknown, mutation: Mutation) {
+  if (!isSha256Digest(pin)) throw new GovernanceError(false, "An independently retained case head is required.");
+  return filesystem(async () => {
+    const { file, positions } = await history(directory);
+    const previous = positions.findIndex(position => position.head === pin);
+    if (previous === -1) throw conflict();
+    const prefix = { ...file, head: pin, events: file.events.slice(0, positions[previous]!.length) };
+    const candidate = mutation.kind === "act" ? actOnGovernanceCase(prefix, pin, mutation.event)
+      : refreshGovernanceCase(prefix, pin, mutation.evidence, mutation.actor, mutation.at, mutation.reason);
+    const index = previous + 1;
+    const next = positions[index];
+    if (next !== undefined) {
+      if (next.head !== candidate.head) throw conflict();
+      await syncDirectory(directory);
+      return receipt(candidate.head, true);
+    }
+    const record = { previous: pin, event: candidate.events.at(-1), head: candidate.head };
+    if (await publish(directory, index, record)) return receipt(candidate.head, false);
+    // Another process won this slot while we validated the transition.
+    const winner = await history(directory);
+    if (winner.positions[index]?.head !== candidate.head) throw conflict();
+    return receipt(candidate.head, true);
+  });
+}
+export async function exportCustody(directory: string, pin: unknown, evidence: CaseAssessmentInput) {
+  return filesystem(async () => {
+    const { file: caseFile } = await history(directory);
+    return { caseFile, handoff: handoffGovernanceCase(caseFile, pin, evidence) };
+  });
+}
+
+/** Review the locally observed suffix before independently adopting its head. */
+export async function reviewCustody(directory: string, pin: unknown, evidence: CaseAssessmentInput) {
+  if (!isSha256Digest(pin)) throw new GovernanceError(false, "Expected an independently retained ancestor head.");
+  return filesystem(async () => {
+    const { file, positions } = await history(directory);
+    const ancestor = positions.find(position => position.head === pin);
+    if (!ancestor) throw conflict();
+    const handoff = handoffGovernanceCase(file, file.head, evidence);
+    return { format: "MandateBoundCustodyReview/v1", confirmedAncestor: pin, observedHead: file.head,
+      requiresHeadConfirmation: file.head !== pin, interveningEvents: file.events.slice(ancestor.length), handoff };
+  });
+}

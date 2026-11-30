@@ -375,6 +375,11 @@ const ACTION_OPTIONS = {
   "ap2-dispute render": ["--expected-pack-digest", DIGEST],
   "ap2-dispute reconcile": ["--expected-pack-digest", DIGEST],
   "ap2-dispute packet": ["--expected-pack-digest", DIGEST, "--category", "not_authorized"],
+  "operator custody-init": ["--store", "unused"],
+  "operator custody-act": ["--store", "unused"],
+  "operator custody-refresh": ["--store", "unused"],
+  "operator custody-export": ["--store", "unused"],
+  "operator custody-review": ["--store", "unused"],
   "operator receipt-verify": ["--expected-receipt-digest", DIGEST],
 };
 
@@ -398,7 +403,7 @@ test("help lists every dispatcher action, the simulate scenarios and the exit co
       `Command action is unsupported. Expected one of: ${command.actions.join(", ")}.`,
     );
   }
-  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 28);
+  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 33);
 
   assert.deepEqual(help.scenarios, ["all", ...SIMULATION_SCENARIOS]);
   for (const scenario of help.scenarios.filter((name) => name !== "all")) {
