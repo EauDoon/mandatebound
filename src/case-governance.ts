@@ -201,8 +201,8 @@ function transition(state: State | undefined, event: Row): State {
   return state;
 }
 
-type CaseFile = { format: string; events: Row[]; head: string };
-function step(previous: string | null, event: Row) {
+export type CaseFile = { format: string; events: Row[]; head: string };
+export function governanceEventHead(previous: string | null, event: Row) {
   return sha256Digest({ format: FORMAT, previous, event });
 }
 function replay(value: unknown, expectedHead: unknown) {
@@ -217,12 +217,15 @@ function replay(value: unknown, expectedHead: unknown) {
     const event = object(value);
     check(isTimestamp(event.at) && event.at >= previousAt, "Events must have nondecreasing UTC times.");
     state = transition(state, event);
-    head = step(head, event);
+    head = governanceEventHead(head, event);
     previousAt = event.at;
   }
   requireState(head === digest(file.head) && head === digest(expectedHead), "Case head differs from the independently retained head.");
   check(state, "Missing case state.");
   return { file: file as unknown as CaseFile, state, previousAt };
+}
+export function verifyGovernanceJournal(value: unknown, pin: unknown): CaseFile {
+  return replay(value, pin).file;
 }
 function seal(events: Row[], head: string): CaseFile {
   const file = { format: FORMAT, events, head };
@@ -235,13 +238,13 @@ function seal(events: Row[], head: string): CaseFile {
 export function openGovernanceCase(input: CaseAssessmentInput, actor: unknown, at: unknown) {
   const event = { kind: "open", actor, at, basis: assessmentBasis(input) };
   transition(undefined, event);
-  return seal([event], step(null, event));
+  return seal([event], governanceEventHead(null, event));
 }
 function append(file: unknown, pin: unknown, event: Row) {
   const prior = replay(file, pin);
   check(isTimestamp(event.at) && event.at >= prior.previousAt, "Event predates the latest case event.");
   transition(prior.state, event);
-  return seal([...prior.file.events, event], step(prior.file.head, event));
+  return seal([...prior.file.events, event], governanceEventHead(prior.file.head, event));
 }
 export function refreshGovernanceCase(file: unknown, pin: unknown, input: CaseAssessmentInput, actor: unknown, at: unknown, why: unknown) {
   return append(file, pin, { kind: "refresh", actor, at, reason: why, basis: assessmentBasis(input) });

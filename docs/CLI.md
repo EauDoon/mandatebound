@@ -271,7 +271,11 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `queue`, `coverage-diff`, `envelope-diff`, `finding-diff`, `anchor-diff`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
 `checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
-`case-open`, `case-act`, `case-refresh`, `case-handoff`.
+`case-open`, `case-act`, `case-refresh`, `case-handoff`, `custody-init`,
+`custody-act`, `custody-refresh`, `custody-review`, `custody-export`.
+
+The five custody commands require `--store DIRECTORY`. They persist one case
+locally and arbitrate simultaneous writers. See [local case custody](case-governance.md#local-case-custody).
 
 The [case governance guide](case-governance.md) covers case-file intake,
 evidence collection and disputes, decision review, handoff, and recovery.

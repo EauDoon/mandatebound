@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
 import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
@@ -216,6 +217,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "envelope-diff", "finding-diff", "anchor-diff", "receipt", "receipt-verify", "collect",
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
+  "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1158,10 +1160,34 @@ export async function runCli(
       }
       case "operator": {
         const invocation = requireSubcommandInput(args, OPERATOR_ACTIONS);
-        assertAllowedOptions(args, invocation.action === "audit" ? ["input", "store"]
+        assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
         const input = asObject(await readCasePackInput(invocation.path, stdin));
+        if (invocation.action.startsWith("custody-")) {
+          const directory = args.options["store"];
+          if (typeof directory !== "string" || !directory) {
+            throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Local custody requires --store DIRECTORY.");
+          }
+          const action = invocation.action;
+          const keys = action === "custody-act" ? ["expectedHead", "event"]
+            : action === "custody-refresh" ? ["expectedHead", "invocation", "actor", "at", "reason"]
+            : action === "custody-init" ? ["expectedHead", "invocation", "caseFile"] : ["expectedHead", "invocation"];
+          if (!hasExactKeys(input, keys)) throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Invalid local custody input.");
+          const pin = input.expectedHead;
+          let result;
+          if (action === "custody-act") result = await transactCustody(directory, pin, { kind: "act", event: input.event });
+          else {
+            const evidence = decodeCasePackInvocation(input.invocation);
+            if (action === "custody-init") result = await initializeCustody(directory, input.caseFile, pin, evidence);
+            else if (action === "custody-refresh") result = await transactCustody(directory, pin,
+              { kind: "refresh", evidence, actor: input.actor, at: input.at, reason: input.reason });
+            else if (action === "custody-review") result = await reviewCustody(directory, pin, evidence);
+            else result = await exportCustody(directory, pin, evidence);
+          }
+          writeJson(stdout, { ok: true, result });
+          return CLI_EXIT.SUCCESS;
+        }
         if (invocation.action.startsWith("case-")) {
           const action = invocation.action;
           const keys = action === "case-open" ? ["invocation", "actor", "at"]
