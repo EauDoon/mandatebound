@@ -55,4 +55,5 @@ export { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoff
 export { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 export { decideReceiptDisposition, reviewReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";
 export { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice, type RegisterChoiceHandoff } from "./register-choice.js";
+export { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknowledgment } from "./evidence-change-review.js";
 export { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";

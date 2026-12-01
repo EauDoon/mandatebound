@@ -55,6 +55,42 @@ Malformed inputs return exit 3. A stale head, altered evidence or blocked transi
 
 These are non-binding operator dispositions. Source truth remains unknown, global completeness remains unestablished and legal effect remains undetermined.
 
+## Review and acknowledge an evidence-change interval
+
+Two refreshes can restore the original assessment receipt after different evidence went missing. The case owner can inspect every refresh since intake or the most recent acknowledgment, including a legacy v1 acknowledgment. Prepare `source.json` with `caseFile`, its independently retained `expectedHead` and the current `invocation` containing evidence and anchors.
+
+```sh
+mandatebound operator case-review-changes --input source.json > review.json
+jq '.result | {reviewHead, baselineHead, steps, canAcknowledge, otherBlockers, reviewDigest}' review.json
+```
+
+Each step identifies the event number, its hash, both assessment receipts and the changes to assessment properties and reference descriptors or statuses. A null reference endpoint means that the reference was added or removed. The report reassesses the evidence supplied for the tip. Earlier steps describe the assessments recorded in the pinned journal. Historical bytes and anchors can be separately reassessed if retained. The report contains no raw evidence bodies.
+
+After reviewing the steps, retain `reviewDigest` separately. An owner can acknowledge an open case with pending refreshes. Supply that reviewed digest, the owner label, a UTC time with milliseconds and a reason. Only the evidence-change acknowledgment clears. `otherBlockers` identifies collection, dispute or assurance work still outstanding.
+
+```sh
+jq --arg digest "$reviewed_digest" --arg actor "$case_owner" --arg at "$ack_time" --arg reason "$ack_reason" \
+  '. + {expectedReviewDigest:$digest,actor:$actor,at:$at,reason:$reason}' source.json > acknowledge-input.json
+mandatebound operator case-acknowledge-changes --input acknowledge-input.json > candidate.json
+jq '.result.caseFile' candidate.json > candidate-case.json
+jq '.result.acknowledgment' candidate.json > acknowledgment.json
+```
+
+The result contains the ordinary v1 `acknowledge` event plus a detached receipt. Preserve the receipt and its `acknowledgmentDigest` separately. The review digest covers the case head, so an intervening action or a sibling with an identical assessment receipt requires another review. A current case with no pending refreshes returns a review with an empty step list and `canAcknowledge: false`. Acknowledging it returns exit 5.
+
+For local custody, submit the candidate's last event through `custody-act` using the independently retained pre-acknowledgment head. Confirm the returned committed head against `acknowledgedHead` before treating the candidate as adopted. Retry the same request after a lost response or inspect the competing revision using `custody-review`. A portable candidate alone establishes no custody adoption.
+
+To verify later, obtain an independently confirmed case export that should contain the acknowledgment. Supply the evidence invocation from the acknowledgment epoch, even when the desk has since refreshed the case. The detached receipt identifies the event to locate. Its digest must come from an independent record.
+
+```sh
+jq -n --slurpfile file confirmed-case.json --slurpfile inv acknowledgment-era-invocation.json \
+  --slurpfile ack acknowledgment.json --arg head "$confirmed_case_head" --arg digest "$acknowledgment_pin" \
+  '{caseFile:$file[0],expectedHead:$head,invocation:$inv[0],acknowledgment:$ack[0],expectedAcknowledgmentDigest:$digest}' > verify-ack.json
+mandatebound operator case-verify-acknowledgment --input verify-ack.json
+```
+
+The verifier reproduces the historic review from the confirmed case prefix and checks the acknowledgment event. It reports `tip` or `ancestor`, the recorded actor, time and reason, and the number of refreshes after that event. Later refreshes belong to subsequent review. Wrong evidence, an unadopted fork or a mismatched pin yields an error. A valid receipt establishes a reproducible interval and a matching event. It cannot authenticate an operator or show which material a person read. Existing v1 cases, events and custody commands require no conversion.
+
 ## Local case custody
 
 For operators sharing one local machine, a custody directory selects one successor for each adopted head. It accepts an existing portable case, including its earlier decisions. The custodian needs the original invocation and a separately retained head. Keep one case per directory on a trusted local filesystem that supports atomic hard links. The operating system controls access to the directory, ancestors, and operator files.

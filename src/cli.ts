@@ -65,6 +65,7 @@ import {
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
 import { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice } from "./register-choice.js";
+import { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknowledgment } from "./evidence-change-review.js";
 import { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";
 import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
@@ -223,6 +224,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "envelope-diff", "finding-diff", "anchor-diff", "receipt", "receipt-verify", "collect",
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
+  "case-review-changes", "case-acknowledge-changes", "case-verify-acknowledgment",
   "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
   "decide-receipt", "review-receipt-decision", "register-receipt-decision", "review-registered-decision",
   "compare-register-copies", "choose-register-copy", "verify-register-choice", "review-choice-handoff",
@@ -1286,6 +1288,25 @@ export async function runCli(
               { kind: "refresh", evidence, actor: input.actor, at: input.at, reason: input.reason });
             else if (action === "custody-review") result = await reviewCustody(directory, pin, evidence);
             else result = await exportCustody(directory, pin, evidence);
+          }
+          writeJson(stdout, { ok: true, result });
+          return CLI_EXIT.SUCCESS;
+        }
+        if (["case-review-changes", "case-acknowledge-changes", "case-verify-acknowledgment"].includes(invocation.action)) {
+          const keys = ["caseFile", "expectedHead", "invocation"];
+          if (invocation.action === "case-acknowledge-changes") keys.push("expectedReviewDigest", "actor", "at", "reason");
+          if (invocation.action === "case-verify-acknowledgment") keys.push("acknowledgment", "expectedAcknowledgmentDigest");
+          if (!hasExactKeys(input, keys)) throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Invalid evidence-change review input.");
+          const evidence = decodeCasePackInvocation(input.invocation);
+          let result;
+          if (invocation.action === "case-review-changes") {
+            result = reviewEvidenceChanges(input.caseFile, input.expectedHead, evidence);
+          } else if (invocation.action === "case-acknowledge-changes") {
+            result = acknowledgeEvidenceChanges(input.caseFile, input.expectedHead, evidence, input.expectedReviewDigest,
+              input.actor, input.at, input.reason);
+          } else {
+            result = verifyEvidenceAcknowledgment(input.caseFile, input.expectedHead, evidence,
+              input.acknowledgment, input.expectedAcknowledgmentDigest);
           }
           writeJson(stdout, { ok: true, result });
           return CLI_EXIT.SUCCESS;

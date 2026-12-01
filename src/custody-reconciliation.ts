@@ -1,6 +1,6 @@
 import { canonicalBytes, isSha256Digest } from "./canonical.js";
 import { compareAscii, exactKeys, expectedKeys, isIdentifier, isPlainObject, isTimestamp } from "./casepack/primitives.js";
-import { actOnGovernanceCase, GovernanceError, governanceEventHead, handoffGovernanceCase,
+import { actOnGovernanceCase, GovernanceError, governanceJournalHeads as journalHeads, handoffGovernanceCase,
   verifyGovernanceJournal, type CaseFile } from "./case-governance.js";
 import type { CaseAssessmentInput } from "./operator.js";
 
@@ -13,16 +13,6 @@ function requireInput(value: unknown, message: string): asserts value {
 function record(value: unknown, required: string[], optional: string[] = []) {
   requireInput(isPlainObject(value) && exactKeys(value, expectedKeys(required, value, optional)), "Unexpected reconciliation fields.");
   return value;
-}
-
-function journalHeads(file: CaseFile) {
-  const heads: string[] = [];
-  let head: string | null = null;
-  for (const event of file.events) {
-    head = governanceEventHead(head, event);
-    heads.push(head);
-  }
-  return heads;
 }
 
 const actions = {
