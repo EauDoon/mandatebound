@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Review the sequence of evidence changes since the last acknowledgment, bind a native v1 acknowledgment to the exact reviewed journal and verify it from a later confirmed export.
+
 - Review whether a receiving desk can rely on a frozen register choice against its own case journal and register. The report identifies a branch missing the choice snapshot even when its underlying decision still applies.
 
 - Compare two independently pinned receipt-decision registers, record the case owner’s choice between sibling copies and restore the selected v1 register from a verified handoff. Existing registers and decisions work directly.

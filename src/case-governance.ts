@@ -205,6 +205,16 @@ export type CaseFile = { format: string; events: Row[]; head: string };
 export function governanceEventHead(previous: string | null, event: Row) {
   return sha256Digest({ format: FORMAT, previous, event });
 }
+export function governanceJournalHeads(file: CaseFile) {
+  const heads: string[] = [];
+  let head: string | null = null;
+  for (const event of file.events) {
+    head = governanceEventHead(head, event);
+    heads.push(head);
+  }
+  return heads;
+}
+
 function replay(value: unknown, expectedHead: unknown) {
   const file = object(value);
   fields(file, ["format", "events", "head"]);
