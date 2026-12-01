@@ -64,6 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
+import { chooseRegisterCopy, compareRegisterCopies, verifyRegisterChoice } from "./register-choice.js";
 import { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";
 import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
@@ -223,6 +224,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
   "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
   "decide-receipt", "review-receipt-decision", "register-receipt-decision", "review-registered-decision",
+  "compare-register-copies", "choose-register-copy", "verify-register-choice",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1177,9 +1179,24 @@ export async function runCli(
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
-        if (["review-receipt-decision", "register-receipt-decision", "review-registered-decision"].includes(invocation.action)) {
+        if (["review-receipt-decision", "register-receipt-decision", "review-registered-decision",
+          "choose-register-copy", "verify-register-choice"].includes(invocation.action)) {
           const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.dispositionReview;
           const input = asObject(await readInput(invocation.path, stdin, maxBytes, { maxNodes, maxDepth }));
+          if (invocation.action === "choose-register-copy" || invocation.action === "verify-register-choice") {
+            const verify = invocation.action === "verify-register-choice";
+            const required = ["copies", "original", "current", "record", "expectedDecisionDigest"];
+            if (!hasExactKeys(input, [...required, ...(verify ? ["choiceRecord", "expectedChoiceDigest"] : ["choice"])])) {
+              throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected two pinned copies, decision evidence and explicit choice inputs.");
+            }
+            const original = decodeDispositionSource(input.original);
+            const current = decodeDispositionSource(input.current);
+            const result = verify
+              ? verifyRegisterChoice(input.copies, original, current, input.record, input.expectedDecisionDigest, input.choiceRecord, input.expectedChoiceDigest)
+              : chooseRegisterCopy(input.copies, original, current, input.record, input.expectedDecisionDigest, input.choice);
+            writeJson(stdout, { ok: true, result });
+            return CLI_EXIT.SUCCESS;
+          }
           if (invocation.action === "register-receipt-decision") {
             if (!hasExactKeys(input, ["source", "record", "expectedDecisionDigest", "register", "expectedRegisterHead", "supersedes"])) {
               throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a decision source, record, pins, register and predecessor.");
@@ -1207,6 +1224,13 @@ export async function runCli(
           return review.canCarryForward ? CLI_EXIT.SUCCESS : CLI_EXIT.CONFLICT;
         }
         const input = asObject(await readCasePackInput(invocation.path, stdin));
+        if (invocation.action === "compare-register-copies") {
+          if (!hasExactKeys(input, ["copies"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected two pinned register copies.");
+          }
+          writeJson(stdout, { ok: true, result: compareRegisterCopies(input.copies) });
+          return CLI_EXIT.SUCCESS;
+        }
         if (invocation.action === "decide-receipt") {
           if (!hasExactKeys(input, ["source", "decision"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a disposition source and owner decision.");

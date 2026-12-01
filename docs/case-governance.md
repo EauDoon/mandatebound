@@ -179,3 +179,40 @@ Run `mandatebound operator review-registered-decision --input desk-review.json`.
 The CLI returns 0 only when the presented record is active, the current export covers the complete register, and the standalone decision review permits carry-forward. Other valid reports return 5. A mismatched external pin or invalid input produces an error. Existing standalone review remains available for historical evidence checks.
 
 Separate copies can acquire competing successors. The custodian must choose a copy and send its head through an independent channel. A hash validates the chosen history against that pin. It cannot discover withheld copies, authenticate an operator or establish a globally latest revision. These read-only CLI transformations create no remote custody or settlement action.
+
+### Choose between sibling register copies
+
+Two desks can register different successors from the same predecessor. Obtain each original register and its head through independent custody records. Compare both copies before deciding which history the receiving desk should follow.
+
+```sh
+jq -n --slurpfile a desk-a-register.json --slurpfile b desk-b-register.json \
+  --arg ah "$desk_a_pin" --arg bh "$desk_b_pin" \
+  '{copies:[{register:$a[0],expectedRegisterHead:$ah},{register:$b[0],expectedRegisterHead:$bh}]}' > copies.json
+mandatebound operator compare-register-copies --input copies.json
+```
+
+The report replays both registers, identifies their last shared prefix head and lists the decision digests exclusive to each copy in adoption order. Copy summaries are ordered by head for stable output. The five relations are `identical`, `extension` (one copy ends at the shared prefix), `siblings` (both added entries after it), `separate-roots` (same subject, different first adoption), and `different-subject`. Each structurally valid comparison returns 0. Separate roots require evidence of an earlier shared adoption before this sibling workflow can proceed.
+
+For siblings, the open case owner explicitly selects either head and records a reason. The shorter or older history is eligible. The declared choice time must be at or after the latest case event and both presented decisions. These times are operator statements. If a desk disputes a date, resolve that discrepancy before recording a choice. Register comparison establishes the contents and relationship of the two pinned copies. Selection additionally reconstructs the chosen tip decision from its original evidence, checks its continuing applicability and checks every register entry’s case revision against the confirmed journal. The opposing tip’s underlying evidence and outcome remain the responsibility of the presenting desk.
+
+Use a `desk-review.json` containing the original source, current source, selected decision record and its independent digest, as in the previous section. Set the parameters below to the selected register head, the current owner label, the declared UTC choice time and the owner's reason.
+
+```sh
+jq -s --arg head "$selected_register_head" --arg actor "$owner" \
+  --arg at "$choice_time" --arg reason "$choice_reason" \
+  '.[0] + (.[1] | {original,current,record,expectedDecisionDigest}) +
+   {choice:{selectedHead:$head,actor:$actor,at:$at,reason:$reason}}' copies.json desk-review.json > choice-input.json
+mandatebound operator choose-register-copy --input choice-input.json > choice-response.json
+jq '.result' choice-response.json > choice.json
+```
+
+Preserve both registers, their external pins, the selected record, its external digest, the original and current source packets, and the choice receipt. Send the choice digest through an independent channel. At the receiving desk, confirm those pins and assemble the same inputs with the retained choice and its independently supplied digest.
+
+```sh
+jq --slurpfile receipt choice.json --arg pin "$independent_choice_digest" \
+  'del(.choice) + {choiceRecord:$receipt[0],expectedChoiceDigest:$pin}' choice-input.json > verify-choice.json
+mandatebound operator verify-register-choice --input verify-choice.json > verified-choice.json &&
+  jq '.result.selectedRegister' verified-choice.json > restored-register.json
+```
+
+Verification recreates the choice for those two exact histories and the frozen case head. It returns the unchanged selected v1 register on success. A mismatched pin, inapplicable decision, changed snapshot or substituted opposing copy fails verification. Use the restored register and independently retained selected head with `review-registered-decision` against a later case export. Keep the opposing register for audit. The choice records a local decision between the two supplied histories. Additional copies may exist. The owner label carries no identity authentication, and a choice establishes neither source truth nor legal effect.
