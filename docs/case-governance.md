@@ -105,6 +105,36 @@ The journal writes and flushes a temporary record, then creates its final number
 
 A successful review or export describes the snapshot it read. Another writer can advance immediately afterward. Review accepts the imported head or a later ancestor recorded in this directory. Any older history inside an imported case remains available in the portable journal. Missing or malformed revisions block writes when detected. Deletion of a tail can only be detected against an independently held head. Use a private directory and retain the confirmation and source evidence separately. One stored base plus its subsequent events fits the portable case limits above. Partial staging files can be removed offline after every writer has stopped.
 
+## Back up and restore local custody
+
+An ordinary `custody-export` preserves the case journal. Initializing another directory from that export starts a new local custody history at the imported tip. To carry pending request retries and ancestor review to a replacement directory, preserve the original custody boundary with `custody-backup`.
+
+Obtain the original `custody-init` committed head and the head of the revision to back up from your independent records. Supply the current assessment invocation, including the CasePack, raw bytes and anchors. The backup contains the journal and its original import head. Retain the evidence separately. A lost refresh response may also require the invocation used for that original refresh.
+
+```sh
+jq -n --slurpfile inv current-invocation.json --arg tip "$current_head" --arg base "$original_import_head" \
+  '{invocation:$inv[0],expectedHead:$tip,expectedImportHead:$base}' > backup-input.json
+mandatebound operator custody-backup --store ./original-custody --input backup-input.json > backup-response.json &&
+  jq '.result' backup-response.json > custody-backup.json
+```
+
+Record the returned `backupDigest` separately. Keep the original import and backed-up tip pins. A backup reflects the specified revision. Before moving the active desk, account for later writes and designate the accepting directory. Two writable copies can choose different successors.
+
+At the replacement desk, assemble the saved backup, its independently retained digest, both head pins and the matching tip invocation. Use a new or empty private directory on a local filesystem with hard-link support.
+
+```sh
+jq -n --slurpfile b custody-backup.json --slurpfile inv current-invocation.json \
+  --arg digest "$retained_backup_digest" --arg tip "$backed_up_head" --arg base "$original_import_head" \
+  '{backup:$b[0],expectedBackupDigest:$digest,expectedHead:$tip,expectedImportHead:$base,invocation:$inv[0]}' > restore-input.json
+mandatebound operator custody-restore --store ./replacement-custody --input restore-input.json
+```
+
+Restore verifies the journal, backup digest, both head pins and tip assessment before publishing a single initial checkpoint. The returned v1 custody receipt names the backed-up head. If a response is lost, retry the same command. A matching destination that has already advanced returns `replayed: true` for the backed-up revision and keeps its later events. A destination with a different import boundary, a competing successor or a shorter history returns conflict. Unexpected directory contents fail validation.
+
+Resume ordinary `custody-act`, `custody-refresh`, `custody-review` and `custody-export` operations. An exact past mutation returns its prior committed receipt, and an ancestor review exposes intervening events from the original local boundary. Earlier events included in the originally imported case remain visible in the portable journal but carry no local retry position. A later backup of the restored directory retains this same boundary.
+
+Existing custody directories remain readable. Restored directories use a checkpoint record in slot zero and require a runtime with backup support. Portable case exports and custody receipts retain their v1 formats. A backup binds the supplied journal and local custody boundary. It does not establish operator identity or synchronize independent directories. The existing Windows directory-flush limitation also applies to restored custody.
+
 ## Reconcile detached receipts
 
 An operator who has the exported journal and another operator's v1 receipt can now check whether the claimed head appears anywhere in the adopted history. This works after moving the files to a different machine. It requires the case evidence used for the current export and a separately confirmed head.

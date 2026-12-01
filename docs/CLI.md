@@ -275,7 +275,8 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
 `case-open`, `case-act`, `case-refresh`, `case-handoff`, `case-review-changes`,
 `case-acknowledge-changes`, `case-verify-acknowledgment`, `custody-init`,
-`custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`,
+`custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `custody-backup`,
+`custody-restore`, `reconcile-receipts`,
 `decide-receipt`, `review-receipt-decision`, `register-receipt-decision`,
 `review-registered-decision`, `compare-register-copies`, `choose-register-copy`,
 `verify-register-choice`, `review-choice-handoff`.
@@ -291,8 +292,8 @@ The [receipt disposition workflow](case-governance.md#record-and-review-an-owner
 For detached custody receipts, `reconcile-receipts` checks the portable case file,
 external head, evidence, and participant rows without a store. See [receipt reconciliation](case-governance.md#reconcile-detached-receipts).
 
-The five custody commands require `--store DIRECTORY`. They persist one case
-locally and arbitrate simultaneous writers. See [local case custody](case-governance.md#local-case-custody).
+The custody commands require `--store DIRECTORY`. They persist one case
+locally and arbitrate simultaneous writers. See [local case custody](case-governance.md#local-case-custody) and [backup and restore](case-governance.md#back-up-and-restore-local-custody).
 
 The [case governance guide](case-governance.md) covers case-file intake,
 evidence collection and disputes, decision review, handoff, and recovery.

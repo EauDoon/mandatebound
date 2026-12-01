@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Back up a local custody store with its original import boundary and restore historical request retries, ancestor review and subsequent writes in a fresh directory. Existing v1 cases and receipts are accepted.
+
 - Review the sequence of evidence changes since the last acknowledgment, bind a native v1 acknowledgment to the exact reviewed journal and verify it from a later confirmed export.
 
 - Review whether a receiving desk can rely on a frozen register choice against its own case journal and register. The report identifies a branch missing the choice snapshot even when its underlying decision still applies.
