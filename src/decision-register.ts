@@ -1,7 +1,7 @@
 import { canonicalBytes, isSha256Digest, sha256Digest } from "./canonical.js";
 import { exactKeys, isIdentifier, isPlainObject, isTimestamp } from "./casepack/primitives.js";
 import { GovernanceError } from "./case-governance.js";
-import { analyzeReceiptDisposition, verifyReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";
+import { assessVerifiedReceiptDisposition, verifyReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";
 
 const FORMAT = "MandateBoundReceiptDecisionRegister/v1" as const;
 const LIMIT = 128;
@@ -84,9 +84,9 @@ export function registerReceiptDecision(source: ReceiptDispositionSource, record
 }
 
 /** A valid standalone disposition can be superseded or absent from the independently selected register. */
-export function inspectRegisteredDecision(original: ReceiptDispositionSource, current: ReceiptDispositionSource, record: unknown,
-  decisionPin: unknown, { entries, head }: ReturnType<typeof readRegister>) {
-  const { verified, next, report } = analyzeReceiptDisposition(original, current, record, decisionPin);
+export function inspectRegisteredDecision(original: ReturnType<typeof verifyReceiptDisposition>, current: ReceiptDispositionSource,
+  { entries, head }: ReturnType<typeof readRegister>) {
+  const { verified, next, report } = assessVerifiedReceiptDisposition(original, current);
   const entry = entryFor(verified, null);
   const active = entries.at(-1)!;
   match(entry.caseId === active.caseId && entry.participantId === active.participantId && entry.subjectHead === active.subjectHead,
@@ -111,5 +111,6 @@ export function inspectRegisteredDecision(original: ReceiptDispositionSource, cu
 
 export function reviewRegisteredDecision(original: ReceiptDispositionSource, current: ReceiptDispositionSource, record: unknown,
   decisionPin: unknown, register: unknown, registerPin: unknown) {
-  return inspectRegisteredDecision(original, current, record, decisionPin, readRegister(register, registerPin)).result;
+  const selected = readRegister(register, registerPin);
+  return inspectRegisteredDecision(verifyReceiptDisposition(original, record, decisionPin), current, selected).result;
 }

@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Review whether a receiving desk can rely on a frozen register choice against its own case journal and register. The report identifies a branch missing the choice snapshot even when its underlying decision still applies.
+
 - Compare two independently pinned receipt-decision registers, record the case owner’s choice between sibling copies and restore the selected v1 register from a verified handoff. Existing registers and decisions work directly.
 
 - Select an explicit successor for a receipt decision and let a receiving desk distinguish an active, superseded or unregistered choice against a pinned portable register. Existing v1 decision records remain usable.
