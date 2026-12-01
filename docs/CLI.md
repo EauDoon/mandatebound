@@ -273,11 +273,14 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `queue`, `coverage-diff`, `envelope-diff`, `finding-diff`, `anchor-diff`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,
 `checkpoints`, `windows`, `reuse`, `bottlenecks`, `findings`, `batch-diff`, `dossier`,
-`case-open`, `case-act`, `case-refresh`, `case-handoff`, `custody-init`,
+`case-open`, `case-act`, `case-refresh`, `case-handoff`, `case-review-changes`,
+`case-acknowledge-changes`, `case-verify-acknowledgment`, `custody-init`,
 `custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`,
 `decide-receipt`, `review-receipt-decision`, `register-receipt-decision`,
 `review-registered-decision`, `compare-register-copies`, `choose-register-copy`,
 `verify-register-choice`, `review-choice-handoff`.
+
+Owners can [review an evidence-change interval and verify its acknowledgment](case-governance.md#review-and-acknowledge-an-evidence-change-interval). These commands accept the standard 17 MiB operator input.
 
 The receiving desk can [review a frozen choice against its current case and register](case-governance.md#review-a-choice-at-the-current-desk). The 53 MiB budget allows the two historical evidence sources, the current source, and their surrounding registers and pins.
 
