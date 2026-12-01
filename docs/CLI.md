@@ -32,7 +32,7 @@ guides with worked examples are linked from each section.
 | --- | --- | --- | --- |
 | Every JSON command not listed below | 4 MiB | 32 | 100,000 |
 | `casepack`, `case-report` and other `operator` actions | 17 MiB | 48 | 250,000 |
-| Receipt decision review and register commands | 35 MiB | 50 | 510,000 |
+| Receipt decision review, registration, explicit register choice and choice verification | 35 MiB | 50 | 510,000 |
 | `ap2-dispute` | 17 MiB | 32 | 100,000 |
 | Canonical CasePack input bound into an operator receipt | 16 MiB | 48 | 250,000 |
 
@@ -275,9 +275,10 @@ Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `case-open`, `case-act`, `case-refresh`, `case-handoff`, `custody-init`,
 `custody-act`, `custody-refresh`, `custody-review`, `custody-export`, `reconcile-receipts`,
 `decide-receipt`, `review-receipt-decision`, `register-receipt-decision`,
-`review-registered-decision`.
+`review-registered-decision`, `compare-register-copies`, `choose-register-copy`,
+`verify-register-choice`.
 
-The two register commands and `review-receipt-decision` use the 35 MiB decision review budget. A receiving desk can [check which decision was adopted](case-governance.md#select-a-replacement-receipt-decision).
+The comparison accepts two pinned registers within the 17 MiB operator limit. Receipt decision review, registration, registered decision review, sibling choice and choice verification use the 35 MiB decision review budget. A receiving desk can [check which decision was adopted](case-governance.md#select-a-replacement-receipt-decision) or [recover a choice between sibling copies](case-governance.md#choose-between-sibling-register-copies).
 
 The [receipt disposition workflow](case-governance.md#record-and-review-an-owner-disposition) records an owner decision for one receipt and checks its scope on a later export.
 

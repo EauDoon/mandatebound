@@ -74,7 +74,7 @@ test("CLI reference input limits match the limits the CLI reads with", () => {
   for (const expected of [
     row("Every JSON command not listed below", CLI_INPUT_LIMITS.default),
     row("`casepack`, `case-report` and other `operator` actions", CLI_INPUT_LIMITS.casepack),
-    row("Receipt decision review and register commands", CLI_INPUT_LIMITS.dispositionReview),
+    row("Receipt decision review, registration, explicit register choice and choice verification", CLI_INPUT_LIMITS.dispositionReview),
     row("`ap2-dispute`", CLI_INPUT_LIMITS.ap2Dispute),
     row("Canonical CasePack input bound into an operator receipt", CASEPACK_CANONICAL_LIMITS),
   ]) {
