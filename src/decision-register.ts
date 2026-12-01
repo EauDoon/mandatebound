@@ -6,10 +6,11 @@ import { analyzeReceiptDisposition, verifyReceiptDisposition, type ReceiptDispos
 const FORMAT = "MandateBoundReceiptDecisionRegister/v1" as const;
 const LIMIT = 128;
 type Decision = ReturnType<typeof verifyReceiptDisposition>["verified"];
-type Entry = {
+export type DecisionRegisterEntry = {
   supersedes: string | null; decisionDigest: string; subjectHead: string; caseId: string; participantId: string;
   caseHead: string; eventCount: number; actor: string; at: string; outcome: string;
 };
+type Entry = DecisionRegisterEntry;
 const KEYS = ["supersedes", "decisionDigest", "subjectHead", "caseId", "participantId", "caseHead", "eventCount", "actor", "at", "outcome"];
 
 function input(ok: unknown, message: string): asserts ok {
@@ -37,12 +38,13 @@ function checkSuccessor(entry: Entry, previous: Entry | undefined) {
     "A replacement must use the same or a later case snapshot and decision time.");
 }
 
-function readRegister(value: unknown, pin: unknown) {
+export function readRegister(value: unknown, pin: unknown) {
   input(isSha256Digest(pin) && isPlainObject(value) && exactKeys(value, ["format", "entries", "head"])
     && value.format === FORMAT && Array.isArray(value.entries) && value.entries.length > 0 && value.entries.length <= LIMIT
     && isSha256Digest(value.head), "Expected a bounded register and an independently retained register head.");
   canonicalBytes(value);
   const entries: Entry[] = [];
+  const prefixHeads: string[] = [];
   const seen = new Set<string>();
   let head: string | null = null;
   for (const row of value.entries) {
@@ -58,9 +60,10 @@ function readRegister(value: unknown, pin: unknown) {
     seen.add(entry.decisionDigest);
     head = step(head, entry);
     entries.push(entry);
+    prefixHeads.push(head);
   }
   match(head === value.head && head === pin, "Register differs from the independently retained head.");
-  return { entries, head };
+  return { entries, head, prefixHeads };
 }
 
 /** A copied portable register can fork. The custodian explicitly selects and independently retains its new head. */
@@ -81,9 +84,8 @@ export function registerReceiptDecision(source: ReceiptDispositionSource, record
 }
 
 /** A valid standalone disposition can be superseded or absent from the independently selected register. */
-export function reviewRegisteredDecision(original: ReceiptDispositionSource, current: ReceiptDispositionSource, record: unknown,
-  decisionPin: unknown, register: unknown, registerPin: unknown) {
-  const { entries, head } = readRegister(register, registerPin);
+export function inspectRegisteredDecision(original: ReceiptDispositionSource, current: ReceiptDispositionSource, record: unknown,
+  decisionPin: unknown, { entries, head }: ReturnType<typeof readRegister>) {
   const { verified, next, report } = analyzeReceiptDisposition(original, current, record, decisionPin);
   const entry = entryFor(verified, null);
   const active = entries.at(-1)!;
@@ -98,10 +100,16 @@ export function reviewRegisteredDecision(original: ReceiptDispositionSource, cur
   const selection = position < 0 ? "unregistered" : position === entries.length - 1 ? "active" : "superseded";
   const snapshotCoversRegister = entries.every(item => next.adopted[item.eventCount - 1] === item.caseHead);
   const canUse = selection === "active" && snapshotCoversRegister && report.canCarryForward;
-  return { format: "MandateBoundRegisteredDecisionReview/v1", caseId: verified.caseId, participantId: verified.participantId,
+  const result = { format: "MandateBoundRegisteredDecisionReview/v1", caseId: verified.caseId, participantId: verified.participantId,
     subjectHead: entry.subjectHead, registerHead: head, decisionDigest: verified.decisionDigest,
     activeDecisionDigest: active.decisionDigest, supersededBy: selection === "superseded" ? entries[position + 1]!.decisionDigest : null,
     selection, snapshotCoversRegister, continuityVerdict: report.verdict, continuityChanges: report.changes,
     canUse, ownerFollowUpRequired: !canUse || report.ownerFollowUpRequired,
     identityAuthenticated: false, sourceTruth: report.sourceTruth, legalEffect: report.legalEffect };
+  return { result, next };
+}
+
+export function reviewRegisteredDecision(original: ReceiptDispositionSource, current: ReceiptDispositionSource, record: unknown,
+  decisionPin: unknown, register: unknown, registerPin: unknown) {
+  return inspectRegisteredDecision(original, current, record, decisionPin, readRegister(register, registerPin)).result;
 }
