@@ -2,7 +2,7 @@ import { isSha256Digest, sha256Digest } from "./canonical.js";
 import { compareAscii, exactKeys, isIdentifier, isPlainObject, isTimestamp } from "./casepack/primitives.js";
 import { GovernanceError } from "./case-governance.js";
 import { inspectRegisteredDecision, readRegister } from "./decision-register.js";
-import type { ReceiptDispositionSource } from "./receipt-disposition.js";
+import { verifyReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";
 
 function input(ok: unknown, message: string): asserts ok {
   if (!ok) throw new GovernanceError(false, message);
@@ -70,7 +70,8 @@ function buildChoice(copies: unknown, original: ReceiptDispositionSource, curren
   const winner = pair.copies.find(branch => branch.head === selectedHead);
   match(winner, "The selected head is absent from the compared copies.");
   const other = pair.copies.find(branch => branch.head !== selectedHead)!;
-  const { next, result } = inspectRegisteredDecision(original, current, record, decisionPin, winner);
+  const originalDecision = verifyReceiptDisposition(original, record, decisionPin);
+  const { next, result } = inspectRegisteredDecision(originalDecision, current, winner);
   match(result.canUse, "The selected decision must be active and applicable to the current case.");
   match(next.handoff.owner === actor && next.handoff.phase === "open", "The current open case owner must make the choice.");
   match(other.entries.every(entry => next.adopted[entry.eventCount - 1] === entry.caseHead),
@@ -84,7 +85,7 @@ function buildChoice(copies: unknown, original: ReceiptDispositionSource, curren
     selectedHead, otherHead: other.head, selectedDecisionDigest: selected.decisionDigest, otherDecisionDigest: otherTip.decisionDigest,
     caseHead: next.file.head, assessmentReceipt: next.handoff.basis.receipt, actor, at, reason,
     identityAuthenticated: false, sourceTruth: result.sourceTruth, legalEffect: result.legalEffect };
-  return { winner, receipt: { ...material, choiceDigest: sha256Digest(material) } };
+  return { winner, other, originalDecision, frozenHeads: next.adopted, receipt: { ...material, choiceDigest: sha256Digest(material) } };
 }
 
 export function chooseRegisterCopy(copies: unknown, original: ReceiptDispositionSource, current: ReceiptDispositionSource,
@@ -92,18 +93,84 @@ export function chooseRegisterCopy(copies: unknown, original: ReceiptDisposition
   return buildChoice(copies, original, current, record, decisionPin, choice).receipt;
 }
 
-/** Rebuild the frozen choice from both pinned copies and source evidence before returning the selected v1 register. */
-export function verifyRegisterChoice(copies: unknown, original: ReceiptDispositionSource, current: ReceiptDispositionSource,
+function verifyChoiceProof(copies: unknown, original: ReceiptDispositionSource, current: ReceiptDispositionSource,
   record: unknown, decisionPin: unknown, choiceRecord: unknown, expectedChoiceDigest: unknown) {
   input(isPlainObject(choiceRecord) && isSha256Digest(choiceRecord.choiceDigest) && isSha256Digest(expectedChoiceDigest),
     "Expected a choice receipt and independent digest.");
   const { choiceDigest, ...material } = choiceRecord;
   match(choiceDigest === expectedChoiceDigest && sha256Digest(material) === expectedChoiceDigest, "Choice differs from the independently retained pin.");
   const { selectedHead, actor, at, reason } = choiceRecord;
-  const { receipt, winner } = buildChoice(copies, original, current, record, decisionPin, { selectedHead, actor, at, reason });
-  match(receipt.choiceDigest === expectedChoiceDigest, "The supplied copies or case inputs do not reconstruct the pinned choice.");
+  const proof = buildChoice(copies, original, current, record, decisionPin, { selectedHead, actor, at, reason });
+  match(proof.receipt.choiceDigest === expectedChoiceDigest, "The supplied copies or case inputs do not reconstruct the pinned choice.");
+  return proof;
+}
+
+/** Rebuild the frozen choice from both pinned copies and source evidence before returning the selected v1 register. */
+export function verifyRegisterChoice(copies: unknown, original: ReceiptDispositionSource, current: ReceiptDispositionSource,
+  record: unknown, decisionPin: unknown, choiceRecord: unknown, expectedChoiceDigest: unknown) {
+  const { receipt, winner } = verifyChoiceProof(copies, original, current, record, decisionPin, choiceRecord, expectedChoiceDigest);
   return { format: "MandateBoundVerifiedRegisterChoice/v1" as const, choiceDigest: receipt.choiceDigest, selectedHead: receipt.selectedHead,
     otherHead: receipt.otherHead, selectedDecisionDigest: receipt.selectedDecisionDigest, caseHead: receipt.caseHead,
     selectedRegister: { format: "MandateBoundReceiptDecisionRegister/v1" as const, entries: winner.entries, head: winner.head },
     identityAuthenticated: false, sourceTruth: receipt.sourceTruth, legalEffect: receipt.legalEffect };
+}
+
+export interface RegisterChoiceHandoff {
+  readonly copies: unknown;
+  readonly original: ReceiptDispositionSource;
+  readonly current: ReceiptDispositionSource;
+  readonly record: unknown;
+  readonly expectedDecisionDigest: unknown;
+  readonly choiceRecord: unknown;
+  readonly expectedChoiceDigest: unknown;
+}
+
+function choiceCaseHistory(frozen: string[], latest: string[]) {
+  let commonLength = 0;
+  while (commonLength < Math.min(frozen.length, latest.length) && frozen[commonLength] === latest[commonLength]) {
+    commonLength++;
+  }
+  let relation: "same" | "descendant" | "older" | "different-intake" | "divergent";
+  if (commonLength === 0) relation = "different-intake";
+  else if (commonLength === frozen.length) relation = latest.length === frozen.length ? "same" : "descendant";
+  else if (commonLength === latest.length) relation = "older";
+  else relation = "divergent";
+  return { relation, commonLength, commonHead: frozen[commonLength - 1] ?? null,
+    choiceHead: frozen.at(-1)!, choiceLength: frozen.length, latestHead: latest.at(-1)!, latestLength: latest.length };
+}
+
+function presentedRelation(presented: Register, selected: Register, opposing: Register) {
+  if (presented.head === selected.head) return "selected";
+  if (presented.head === opposing.head) return "opposing";
+  if (presented.prefixHeads.includes(selected.head)) return "selected-advanced";
+  if (presented.prefixHeads.includes(opposing.head)) return "opposing-advanced";
+  if (selected.prefixHeads.includes(presented.head) || opposing.prefixHeads.includes(presented.head)) return "older";
+  return "other";
+}
+
+/** Assess reliance on a historical choice at a receiving desk with its own independently pinned case and register. */
+export function reviewChoiceHandoff(handoff: RegisterChoiceHandoff, presented: unknown, latest: ReceiptDispositionSource) {
+  const proof = verifyChoiceProof(handoff.copies, handoff.original, handoff.current, handoff.record,
+    handoff.expectedDecisionDigest, handoff.choiceRecord, handoff.expectedChoiceDigest);
+  const deskRegister = copy(presented);
+  const { result: decisionReview, next } = inspectRegisteredDecision(proof.originalDecision, latest, proof.winner);
+  const caseHistory = choiceCaseHistory(proof.frozenHeads, next.adopted);
+  const registerRelation = presentedRelation(deskRegister, proof.winner, proof.other);
+  const presentedRevisionsInCase = deskRegister.entries.every(entry => next.adopted[entry.eventCount - 1] === entry.caseHead);
+  const requiredActions: string[] = [];
+  if (caseHistory.relation !== "same" && caseHistory.relation !== "descendant") requiredActions.push("establish-choice-ancestry");
+  if (registerRelation !== "selected") requiredActions.push("review-presented-register");
+  if (!decisionReview.canUse) requiredActions.push("reassess-selected-decision");
+  const canRely = requiredActions.length === 0;
+  return {
+    format: "MandateBoundChoiceHandoffReview/v1" as const,
+    choiceDigest: proof.receipt.choiceDigest, caseId: proof.receipt.caseId, participantId: proof.receipt.participantId,
+    subjectHead: proof.receipt.subjectHead, selectedHead: proof.winner.head, opposingHead: proof.other.head,
+    selectedDecisionDigest: proof.receipt.selectedDecisionDigest, presentedHead: deskRegister.head,
+    presentedDecisionDigest: deskRegister.entries.at(-1)!.decisionDigest,
+    caseHistory, registerRelation, presentedRevisionsInCase, decisionReview,
+    currentCaseId: next.handoff.caseId, currentOwner: next.handoff.owner, currentPhase: next.handoff.phase,
+    canRely, requiredActions, ownerFollowUpRequired: !canRely || decisionReview.ownerFollowUpRequired,
+    identityAuthenticated: false, sourceTruth: decisionReview.sourceTruth, legalEffect: decisionReview.legalEffect,
+  };
 }

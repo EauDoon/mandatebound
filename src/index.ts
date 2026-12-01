@@ -54,5 +54,5 @@ export type { CliIo } from "./cli.js";
 export { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 export { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 export { decideReceiptDisposition, reviewReceiptDisposition, type ReceiptDispositionSource } from "./receipt-disposition.js";
-export { chooseRegisterCopy, compareRegisterCopies, verifyRegisterChoice } from "./register-choice.js";
+export { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice, type RegisterChoiceHandoff } from "./register-choice.js";
 export { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";

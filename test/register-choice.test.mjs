@@ -194,3 +194,184 @@ test("identical, prefix and separate-root histories remain distinguishable from 
     cliRun("choose-register-copy", {...request, copies: pair, choice: {...request.choice, selectedHead: left.head}}, 5);
   }
 });
+
+function journalHeads(file) {
+  const heads = [];
+  for (const event of file.events) {
+    heads.push(hash({format: file.format, previous: heads.at(-1) ?? null, event}));
+  }
+  assert.equal(heads.at(-1), file.head);
+  return heads;
+}
+
+function advance(file, kind, fields) {
+  return cliRun("case-act", {caseFile: file, expectedHead: journalHeads(file).at(-1),
+    event: {kind, actor, at: later, ...fields}});
+}
+
+function atJournal(file) {
+  return {...source, caseFile: file, expectedHead: journalHeads(file).at(-1)};
+}
+
+test("a receiving desk reviews the frozen choice, presented register and latest journal together", async t => {
+  const h = source.caseFile;
+  const x = advance(h, "dispute", {id: "local-x", reference: "raw.beta", reason: "Review the second record."});
+  const y = advance(h, "dispute", {id: "local-y", reference: "raw.beta", reason: "Inspect another copy."});
+  const benign = advance(x, "resolve", {id: "local-x", reason: "Concluded the local record review."});
+  const {choice, ...inputs} = request;
+  const choiceRecord = cliRun("choose-register-copy", {...inputs, choice, current: atJournal(x)});
+  const handoff = {...inputs, current: atJournal(x), choiceRecord, expectedChoiceDigest: pin(choiceRecord, "choiceDigest")};
+  const restored = cliRun("verify-register-choice", handoff);
+  assert.deepEqual(restored.selectedRegister, short);
+  const selected = copyOf(restored.selectedRegister);
+
+  function review(file, presented = selected, exit = 0) {
+    return cliRun("review-choice-handoff", {handoff, presented, latest: atJournal(file)}, exit);
+  }
+  function checkHistory(observed, file, relation) {
+    const frozen = journalHeads(x);
+    const latest = journalHeads(file);
+    let common = 0;
+    while (common < frozen.length && common < latest.length && frozen[common] === latest[common]) common++;
+    assert.equal(observed.caseHistory.choiceHead, frozen.at(-1));
+    assert.equal(observed.caseHistory.latestHead, latest.at(-1));
+    assert.equal(observed.caseHistory.relation, relation);
+    assert.equal(observed.caseHistory.commonLength, common);
+    assert.equal(observed.caseHistory.commonHead, frozen[common - 1] ?? null);
+  }
+
+  await t.test("the original decision can apply on a sibling which excludes the later choice", () => {
+    const standalone = cliRun("review-registered-decision", {original: source, current: atJournal(y),
+      record: shortRecord, expectedDecisionDigest: pin(shortRecord, "decisionDigest"), ...selected});
+    assert.equal(standalone.selection, "active");
+    assert.equal(standalone.canUse, true);
+    assert.equal(journalHeads(y).includes(choiceRecord.caseHead), false);
+    for (const [file, relation] of [[h, "older"], [y, "divergent"]]) {
+      const refused = review(file, selected, 5);
+      checkHistory(refused, file, relation);
+      assert.equal(refused.decisionReview.canUse, true);
+      assert.equal(refused.registerRelation, "selected");
+      assert.equal(refused.canRely, false);
+      assert.equal(refused.ownerFollowUpRequired, true);
+    }
+    const unrelated = cliRun("case-open", {actor: "other-desk", at, invocation});
+    const otherIntake = review(unrelated, selected, 5);
+    checkHistory(otherIntake, unrelated, "different-intake");
+    assert.equal(otherIntake.canRely, false);
+  });
+
+  await t.test("a clean desk can use the pinned choice on its own snapshot and a benign descendant", async t => {
+    const atChoice = review(x);
+    checkHistory(atChoice, x, "same");
+    assert.equal(atChoice.canRely, true);
+
+    const dir = await mkdtemp(join(tmpdir(), "offline handoff review "));
+    t.after(() => rm(dir, {recursive: true, force: true}));
+    const {expectedHead: originalPin, ...original} = handoff.original;
+    const {expectedHead: choiceCasePin, ...current} = handoff.current;
+    const {expectedHead: latestPin, ...latest} = atJournal(benign);
+    const artifacts = {original, current, latest, frozenCopies: copies.map(copy => copy.register),
+      record: shortRecord, choiceRecord, presented: selected.register};
+    const trusted = {originalPin, choiceCasePin, latestPin, registerPins: copies.map(copy => prefixHeads(copy.register).at(-1)),
+      decision: pin(shortRecord, "decisionDigest"), choice: pin(choiceRecord, "choiceDigest"), presented: selected.expectedRegisterHead};
+    await writeFile(join(dir, "export.json"), JSON.stringify(artifacts));
+    await writeFile(join(dir, "pins.json"), JSON.stringify(trusted));
+    const a = JSON.parse(await readFile(join(dir, "export.json"), "utf8"));
+    const p = JSON.parse(await readFile(join(dir, "pins.json"), "utf8"));
+    const restoredInput = {handoff: {copies: a.frozenCopies.map((register, i) => ({register, expectedRegisterHead: p.registerPins[i]})),
+      original: {...a.original, expectedHead: p.originalPin}, current: {...a.current, expectedHead: p.choiceCasePin},
+      record: a.record, expectedDecisionDigest: p.decision, choiceRecord: a.choiceRecord, expectedChoiceDigest: p.choice},
+      presented: {register: a.presented, expectedRegisterHead: p.presented}, latest: {...a.latest, expectedHead: p.latestPin}};
+    const report = cliRun("review-choice-handoff", restoredInput, 0, {cwd: dir});
+    checkHistory(report, benign, "descendant");
+    assert.equal(report.canRely, true);
+    assert.equal(report.ownerFollowUpRequired, false);
+    assert.equal(report.decisionReview.canUse, true);
+    assert.equal(report.registerRelation, "selected");
+    assert.equal(report.choiceDigest, p.choice);
+    assert.equal(report.selectedHead, p.presented);
+    assert.equal(report.presentedHead, p.presented);
+    assert.ok(!Object.hasOwn(report, "selectedRegister"));
+    assert.deepEqual((await readdir(dir)).sort(), ["export.json", "pins.json"]);
+  });
+
+  await t.test("relying on an investigation keeps the outstanding owner action", () => {
+    const frozenInputs = {...inputs, record: longRecord, expectedDecisionDigest: pin(longRecord, "decisionDigest"), current: atJournal(x)};
+    const investigation = cliRun("choose-register-copy", {...frozenInputs, choice: {...choice, selectedHead: long.head}});
+    const report = cliRun("review-choice-handoff", {handoff: {...frozenInputs, choiceRecord: investigation,
+      expectedChoiceDigest: pin(investigation, "choiceDigest")}, presented: copyOf(long), latest: atJournal(benign)});
+    assert.equal(report.canRely, true);
+    assert.equal(report.ownerFollowUpRequired, true);
+  });
+
+  await t.test("intervening transfers, closure, reopening and a restored assessment each require fresh review", () => {
+    const away = advance(x, "transfer", {to: "desk-B", reason: "Delegate to a different custodian."});
+    const back = advance(away, "transfer", {actor: "desk-B", to: actor, reason: "Return the case."});
+    const proposal = advance(x, "propose", {reviewer: "reviewer", disposition: "escalate",
+      receipt: choiceRecord.assessmentReceipt, reason: "Request independent review."});
+    const closed = advance(proposal, "review", {actor: "reviewer", outcome: "accepted", reason: "Accept escalation."});
+    const reopened = advance(closed, "reopen", {reason: "Reassess the receipt."});
+    const missing = {...invocation, anchors: {...invocation.anchors, rawEvidence: []}};
+    function refresh(file, evidence) {
+      return cliRun("case-refresh", {caseFile: file, expectedHead: journalHeads(file).at(-1), invocation: evidence,
+        actor, at: later, reason: "Reassess retained evidence."});
+    }
+    const returnedEvidence = refresh(refresh(x, missing), invocation);
+    assert.equal(returnedEvidence.events.at(-1).basis.receipt, choiceRecord.assessmentReceipt);
+    for (const [file, why] of [[back, "ownership-transfer"], [closed, "case-not-open"],
+      [reopened, "case-reopened"], [returnedEvidence, "evidence-refresh"]]) {
+      const refused = review(file, selected, 5);
+      checkHistory(refused, file, "descendant");
+      assert.equal(refused.canRely, false);
+      assert.equal(refused.ownerFollowUpRequired, true);
+      assert.equal(refused.decisionReview.canUse, false);
+      assert.ok(refused.decisionReview.continuityChanges.includes(why));
+    }
+  });
+
+  await t.test("register history and independent handoff, evidence and register pins govern reliance", () => {
+    const newDecision = issue(source, "investigate", "Revisit next desk review.", later);
+    const advanced = register(source, newDecision, short);
+    const opposingAdvanced = register(source, newDecision, long);
+    const thirdWithSelectedDecision = register(source, shortRecord, third);
+    assert.equal(thirdWithSelectedDecision.entries.at(-1).decisionDigest, shortRecord.decisionDigest);
+    assert.notEqual(prefixHeads(thirdWithSelectedDecision).at(-1), prefixHeads(short).at(-1));
+    for (const [branch, relation] of [[long, "opposing"], [advanced, "selected-advanced"],
+      [opposingAdvanced, "opposing-advanced"], [longPrefix, "older"], [thirdWithSelectedDecision, "other"]]) {
+      const refused = review(benign, copyOf(branch), 5);
+      checkHistory(refused, benign, "descendant");
+      assert.equal(refused.presentedHead, branch.head);
+      assert.equal(refused.registerRelation, relation);
+      assert.equal(refused.decisionReview.canUse, true);
+      assert.equal(refused.canRely, false);
+      assert.equal(refused.ownerFollowUpRequired, true);
+      assert.ok(!Object.hasOwn(refused, "selectedRegister"));
+    }
+    const twoBlockers = review(y, copyOf(long), 5);
+    assert.equal(twoBlockers.caseHistory.relation, "divergent");
+    assert.equal(twoBlockers.registerRelation, "opposing");
+    assert.equal(twoBlockers.decisionReview.canUse, true);
+    assert.deepEqual([...twoBlockers.requiredActions].sort(), ["establish-choice-ancestry", "review-presented-register"]);
+
+    const foreignSource = atJournal(y);
+    const foreignDecision = issue(foreignSource, "investigate", "Check the desk's other journal.", later);
+    const foreignExtension = register(foreignSource, foreignDecision, short);
+    assert.ok(!journalHeads(benign).includes(foreignExtension.entries.at(-1).caseHead));
+    const outside = review(benign, copyOf(foreignExtension), 5);
+    assert.equal(outside.registerRelation, "selected-advanced");
+    assert.equal(outside.presentedRevisionsInCase, false);
+    assert.equal(outside.canRely, false);
+
+    const good = {handoff, latest: atJournal(benign), presented: selected};
+    for (const bad of [
+      {...good, handoff: {...handoff, expectedChoiceDigest: zero}},
+      {...good, handoff: {...handoff, current: atJournal(y)}},
+      {...good, latest: {...good.latest, expectedHead: x.head}},
+      {...good, presented: {...selected, expectedRegisterHead: long.head}},
+    ]) {
+      const error = cliRun("review-choice-handoff", bad, 5);
+      assert.equal(typeof error.code, "string");
+      assert.ok(!Object.hasOwn(error, "canRely"));
+    }
+  });
+});

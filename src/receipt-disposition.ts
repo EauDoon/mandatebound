@@ -69,9 +69,7 @@ export function verifyReceiptDisposition(original: ReceiptDispositionSource, rec
   return { prior, verified };
 }
 
-export function analyzeReceiptDisposition(original: ReceiptDispositionSource, current: ReceiptDispositionSource,
-  record: unknown, expectedDecisionDigest: unknown) {
-  const { prior, verified } = verifyReceiptDisposition(original, record, expectedDecisionDigest);
+export function assessVerifiedReceiptDisposition({ prior, verified }: ReturnType<typeof verifyReceiptDisposition>, current: ReceiptDispositionSource) {
   const next = assess(current);
   input(next.finding.id === verified.participantId, "Current participant label differs from the decided label.");
   const descendant = next.adopted[verified.eventCount - 1] === verified.caseHead;
@@ -105,5 +103,5 @@ export function analyzeReceiptDisposition(original: ReceiptDispositionSource, cu
 
 export function reviewReceiptDisposition(original: ReceiptDispositionSource, current: ReceiptDispositionSource,
   record: unknown, expectedDecisionDigest: unknown) {
-  return analyzeReceiptDisposition(original, current, record, expectedDecisionDigest).report;
+  return assessVerifiedReceiptDisposition(verifyReceiptDisposition(original, record, expectedDecisionDigest), current).report;
 }

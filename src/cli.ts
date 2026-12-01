@@ -64,7 +64,7 @@ import {
 } from "./report.js";
 import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
-import { chooseRegisterCopy, compareRegisterCopies, verifyRegisterChoice } from "./register-choice.js";
+import { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice } from "./register-choice.js";
 import { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";
 import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
@@ -184,6 +184,7 @@ export const CLI_INPUT_LIMITS = Object.freeze({
   }),
   casepack: Object.freeze({ maxBytes: MAX_CASEPACK_CLI_INPUT_BYTES, ...CASEPACK_CLI_JSON_LIMITS }),
   dispositionReview: Object.freeze({ maxBytes: 35 * 1024 * 1024, maxDepth: 50, maxNodes: 510_000 }),
+  choiceHandoffReview: Object.freeze({ maxBytes: 53 * 1024 * 1024, maxDepth: 52, maxNodes: 770_000 }),
   ap2Dispute: Object.freeze({
     maxBytes: MAX_AP2_CLI_INPUT_BYTES,
     maxDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
@@ -224,7 +225,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
   "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "reconcile-receipts",
   "decide-receipt", "review-receipt-decision", "register-receipt-decision", "review-registered-decision",
-  "compare-register-copies", "choose-register-copy", "verify-register-choice",
+  "compare-register-copies", "choose-register-copy", "verify-register-choice", "review-choice-handoff",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
   { name: "verify", summary: "Verify a native evidence bundle" },
@@ -1179,6 +1180,24 @@ export async function runCli(
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
+        if (invocation.action === "review-choice-handoff") {
+          const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.choiceHandoffReview;
+          const input = asObject(await readInput(invocation.path, stdin, maxBytes, { maxNodes, maxDepth }));
+          if (!hasExactKeys(input, ["handoff", "presented", "latest"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected a frozen choice packet, a pinned presented register and current case evidence.");
+          }
+          const handoff = asObject(input.handoff);
+          if (!hasExactKeys(handoff, ["copies", "original", "current", "record", "expectedDecisionDigest", "choiceRecord", "expectedChoiceDigest"])) {
+            throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Expected the complete frozen choice verification packet.");
+          }
+          const result = reviewChoiceHandoff({
+            original: decodeDispositionSource(handoff.original), current: decodeDispositionSource(handoff.current), copies: handoff.copies,
+            record: handoff.record, expectedDecisionDigest: handoff.expectedDecisionDigest,
+            choiceRecord: handoff.choiceRecord, expectedChoiceDigest: handoff.expectedChoiceDigest,
+          }, input.presented, decodeDispositionSource(input.latest));
+          writeJson(stdout, { ok: result.canRely, result });
+          return result.canRely ? CLI_EXIT.SUCCESS : CLI_EXIT.CONFLICT;
+        }
         if (["review-receipt-decision", "register-receipt-decision", "review-registered-decision",
           "choose-register-copy", "verify-register-choice"].includes(invocation.action)) {
           const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.dispositionReview;
