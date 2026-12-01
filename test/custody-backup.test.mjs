@@ -38,10 +38,10 @@ function backupPin(backup) {
   return independent;
 }
 
-function run(action, input, store, interrupt) {
+function run(action, input, store, interrupt, publicationSlot = "0000.json") {
   return new Promise((resolve, reject) => {
     const args = [cli, "operator", action, "-", ...(store ? ["--store", store] : [])];
-    // Terminate only this test process, immediately before or after the checkpoint publication syscall.
+    // Terminate only this test process, immediately before or after the selected revision publication syscall.
     const hook = `
       import fs from "node:fs/promises";
       import { writeSync } from "node:fs";
@@ -49,7 +49,7 @@ function run(action, input, store, interrupt) {
       import { syncBuiltinESMExports } from "node:module";
       const original = fs.link;
       fs.link = async (source, dest) => {
-        if (basename(dest) !== "0000.json") return original(source, dest);
+        if (basename(dest) !== ${JSON.stringify(publicationSlot)}) return original(source, dest);
         if (${JSON.stringify(interrupt)} === "after") await original(source, dest);
         writeSync(2, "checkpoint interrupt");
         process.kill(process.pid, "SIGKILL");
@@ -294,4 +294,153 @@ test("the backup envelope can exceed one MiB around a full-size valid case with 
   const readBack = await checked("custody-backup", pins, target);
   assert.equal(backupPin(readBack), retainedDigest);
   assert.equal(heads(readBack.caseFile).at(-1), large.head);
+});
+
+function expectedReceipt(head, replayed) {
+  return {format: "MandateBoundCustodyReceipt/v1", committedHead: head, replayed};
+}
+async function revisionBytes(path) {
+  const names = (await readdir(path)).filter(name => /^\d{4}\.json$/u.test(name)).sort();
+  return Object.fromEntries(await Promise.all(names.map(async name => [name, await readFile(join(path, name))])));
+}
+async function retainedPacket(store, head, invocation) {
+  const pins = {expectedHead: head, expectedImportHead: imported.head, invocation};
+  const artifact = await checked("custody-backup", pins, store);
+  assert.equal(heads(artifact.caseFile).at(-1), head);
+  return {...pins, backup: artifact, expectedBackupDigest: backupPin(artifact)};
+}
+
+test("two lagging-store advances preserve local bytes, retry receipts, and the boundary across a clean restore", async () => {
+  const receiver = join(directory, "lagging receiver");
+  await checked("custody-init", importInput, receiver);
+  const originalBytes = await revisionBytes(receiver);
+  assert.deepEqual(Object.keys(originalBytes), ["0000.json"]);
+  // Restore only creates a missing checkpoint or recognizes one already present.
+  await checked("custody-restore", packet, receiver, 5);
+  assert.deepEqual(await revisionBytes(receiver), originalBytes);
+
+  const first = {...packet, expectedLocalHead: heads(imported).at(-1)};
+  const firstHead = heads(tip).at(-1);
+  assert.deepEqual(await checked("custody-advance", first, receiver), expectedReceipt(firstHead, false));
+  const afterFirst = await revisionBytes(receiver);
+  assert.deepEqual(Object.keys(afterFirst), ["0000.json", "0001.json"]);
+  assert.deepEqual(afterFirst["0000.json"], originalBytes["0000.json"]);
+  assert.deepEqual(await checked("custody-backup", backupInput, receiver), backup);
+  assert.deepEqual(await checked("custody-act", localAct, receiver), expectedReceipt(heads(tip)[2], true));
+  assert.deepEqual(await checked("custody-refresh", localRefresh, receiver), expectedReceipt(firstHead, true));
+
+  // A disconnected source keeps working and sends another multi-event suffix.
+  const donor = join(directory, "continuing source");
+  await checked("custody-restore", packet, donor);
+  const handover = {expectedHead: firstHead, event: {kind: "transfer", actor: "desk-B", to: "desk-C", at, reason: "Second desk takes custody."}};
+  const handoverHead = digest({format: tip.format, previous: firstHead, event: handover.event});
+  assert.deepEqual(await checked("custody-act", handover, donor), expectedReceipt(handoverHead, false));
+  const recovery = {expectedHead: handoverHead, invocation: evidence, actor: "desk-C", at, reason: "Reference bytes were recovered."};
+  const recovered = await checked("custody-refresh", recovery, donor);
+  const nextPacket = await retainedPacket(donor, recovered.committedHead, evidence);
+  const recoveredHead = heads(nextPacket.backup.caseFile).at(-1);
+  const second = {...nextPacket, expectedLocalHead: firstHead};
+  assert.deepEqual(await checked("custody-advance", second, receiver), expectedReceipt(recoveredHead, false));
+  const afterSecond = await revisionBytes(receiver);
+  assert.deepEqual(Object.keys(afterSecond), ["0000.json", "0001.json", "0002.json"]);
+  for (const [name, bytes] of Object.entries(afterFirst)) assert.deepEqual(afterSecond[name], bytes);
+  const interior = await checked("custody-review", {expectedHead: handoverHead, invocation: evidence}, receiver);
+  assert.deepEqual(interior.interveningEvents, nextPacket.backup.caseFile.events.slice(-1));
+
+  const final = {expectedHead: recoveredHead, event: {kind: "transfer", actor: "desk-C", to: "desk-D", at, reason: "After both advances."}};
+  const finalHead = digest({format: tip.format, previous: recoveredHead, event: final.event});
+  assert.deepEqual(await checked("custody-act", final, receiver), expectedReceipt(finalHead, false));
+  assert.deepEqual(await checked("custody-advance", first, receiver), expectedReceipt(firstHead, true));
+  assert.deepEqual(await checked("custody-advance", second, receiver), expectedReceipt(recoveredHead, true));
+  const last = await retainedPacket(receiver, finalHead, evidence);
+  assert.deepEqual(heads(last.backup.caseFile), [...heads(nextPacket.backup.caseFile), finalHead]);
+  const clean = join(directory, "clean recovery after two advances");
+  assert.deepEqual(await checked("custody-restore", last, clean), expectedReceipt(finalHead, false));
+  assert.deepEqual((await retainedPacket(clean, finalHead, evidence)).backup, last.backup);
+  for (const [action, request, head] of [
+    ["custody-act", localAct, heads(tip)[2]], ["custody-refresh", localRefresh, firstHead],
+    ["custody-act", handover, handoverHead], ["custody-refresh", recovery, recoveredHead], ["custody-act", final, finalHead],
+  ]) assert.deepEqual(await checked(action, request, clean), expectedReceipt(head, true));
+  await checked("custody-act", historical, clean, 5);
+});
+
+test("advance rejects stale, divergent, pre-import and mismatched inputs without changing stored revisions", async () => {
+  const local = join(directory, "pin checks");
+  const first = {...packet, expectedLocalHead: imported.head};
+  await checked("custody-init", importInput, local);
+  const existing = await revisionBytes(local);
+  for (const patch of [
+    {expectedLocalHead: opened.head}, {expectedLocalHead: tip.head}, {expectedLocalHead: zero},
+    {expectedHead: heads(tip)[2]}, {expectedImportHead: opened.head}, {expectedBackupDigest: zero}, {invocation: evidence},
+  ]) {
+    await checked("custody-advance", {...first, ...patch}, local, 5);
+    assert.deepEqual(await revisionBytes(local), existing);
+  }
+
+  // The receiver has taken a matching native step since its start was pinned. A
+  // stale authorization must not silently bridge the remaining suffix.
+  const localHead = heads(tip)[2];
+  await checked("custody-act", localAct, local);
+  const native = await revisionBytes(local);
+  await checked("custody-advance", first, local, 5);
+  assert.deepEqual(await revisionBytes(local), native);
+  assert.deepEqual(await checked("custody-advance", {...first, expectedLocalHead: localHead}, local), expectedReceipt(tip.head, false));
+  const advanced = await revisionBytes(local);
+  for (const [name, bytes] of Object.entries(native)) assert.deepEqual(advanced[name], bytes);
+
+  const divergent = join(directory, "divergent receiver");
+  await checked("custody-init", importInput, divergent);
+  const rival = {...localAct, event: {...localAct.event, to: "separate-desk"}};
+  const rivalHead = digest({format: tip.format, previous: imported.head, event: rival.event});
+  await checked("custody-act", rival, divergent);
+  const retained = await revisionBytes(divergent);
+  for (const expectedLocalHead of [imported.head, rivalHead]) {
+    await checked("custody-advance", {...first, expectedLocalHead}, divergent, 5);
+    assert.deepEqual(await revisionBytes(divergent), retained);
+  }
+  assert.equal((await checked("custody-export", {expectedHead: rivalHead, invocation: evidence}, divergent)).caseFile.head, rivalHead);
+});
+
+test("one publication wins when an incompatible native writer competes with a multi-event advance", async () => {
+  const local = join(directory, "concurrent native and segment");
+  await checked("custody-init", importInput, local);
+  const checkpoint = await readFile(join(local, "0000.json"));
+  const advance = {...packet, expectedLocalHead: imported.head};
+  const rival = {...localAct, event: {...localAct.event, to: "competing-desk"}};
+  const rivalHead = digest({format: tip.format, previous: imported.head, event: rival.event});
+  const [segment, native] = await Promise.all([run("custody-advance", advance, local), run("custody-act", rival, local)]);
+  assert.deepEqual([segment.code, native.code].sort(), [0, 5]);
+  const didAdvance = segment.code === 0;
+  const winner = didAdvance ? tip.head : rivalHead;
+  assert.deepEqual((didAdvance ? segment : native).result, expectedReceipt(winner, false));
+  assert.deepEqual(await readFile(join(local, "0000.json")), checkpoint);
+  assert.deepEqual(Object.keys(await revisionBytes(local)), ["0000.json", "0001.json"]);
+  const review = await checked("custody-review", {expectedHead: imported.head, invocation: didAdvance ? missing : evidence}, local);
+  assert.equal(review.observedHead, winner);
+  assert.deepEqual(review.interveningEvents, didAdvance ? tip.events.slice(imported.events.length) : [rival.event]);
+  assert.deepEqual(await checked(didAdvance ? "custody-advance" : "custody-act", didAdvance ? advance : rival, local), expectedReceipt(winner, true));
+  await checked(didAdvance ? "custody-act" : "custody-advance", didAdvance ? rival : advance, local, 5);
+});
+
+test("abrupt exit around an advance exposes either the old tip or every logical transition", async () => {
+  const advance = {...packet, expectedLocalHead: imported.head};
+  for (const interrupt of ["before", "after"]) {
+    const local = join(directory, "interrupted advance " + interrupt);
+    await checked("custody-init", importInput, local);
+    const rootBytes = await readFile(join(local, "0000.json"));
+    const stopped = await run("custody-advance", advance, local, interrupt, "0001.json");
+    assert.notEqual(stopped.code, 0);
+    assert.equal(stopped.diagnostic, "checkpoint interrupt");
+    const after = interrupt === "after";
+    const retainedTip = after ? tip : imported;
+    const exportAt = {expectedHead: retainedTip.head, invocation: after ? missing : evidence};
+    assert.deepEqual((await checked("custody-export", exportAt, local)).caseFile, retainedTip);
+    const delta = await checked("custody-review", {...exportAt, expectedHead: imported.head}, local);
+    assert.deepEqual(delta.interveningEvents, retainedTip.events.slice(imported.events.length));
+    assert.deepEqual(await checked("custody-advance", advance, local), expectedReceipt(tip.head, after));
+    assert.deepEqual(await readFile(join(local, "0000.json")), rootBytes);
+    assert.deepEqual((await retainedPacket(local, tip.head, missing)).backup, backup);
+    assert.deepEqual(await checked("custody-act", localAct, local), expectedReceipt(heads(tip)[2], true));
+    await checked("custody-act", historical, local, 5);
+  }
 });

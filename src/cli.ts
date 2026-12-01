@@ -69,7 +69,7 @@ import { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknow
 import { registerReceiptDecision, reviewRegisteredDecision } from "./decision-register.js";
 import { decideReceiptDisposition, reviewReceiptDisposition } from "./receipt-disposition.js";
 import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
-import { backupCustody, restoreCustody, initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
+import { advanceCustody, backupCustody, restoreCustody, initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
 import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
@@ -225,7 +225,7 @@ const OPERATOR_ACTIONS = Object.freeze([
   "sources", "timeline", "lineage", "checkpoints", "windows", "reuse", "bottlenecks",
   "findings", "batch-diff", "dossier", "case-open", "case-act", "case-refresh", "case-handoff",
   "case-review-changes", "case-acknowledge-changes", "case-verify-acknowledgment",
-  "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "custody-backup", "custody-restore", "reconcile-receipts",
+  "custody-init", "custody-act", "custody-refresh", "custody-export", "custody-review", "custody-backup", "custody-restore", "custody-advance", "reconcile-receipts",
   "decide-receipt", "review-receipt-decision", "register-receipt-decision", "review-registered-decision",
   "compare-register-copies", "choose-register-copy", "verify-register-choice", "review-choice-handoff",
 ] as const);
@@ -1274,14 +1274,20 @@ export async function runCli(
             throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Local custody requires --store DIRECTORY.");
           }
           const action = invocation.action;
-          if (action === "custody-backup" || action === "custody-restore") {
+          if (action === "custody-backup" || action === "custody-restore" || action === "custody-advance") {
             const keys = ["expectedHead", "expectedImportHead", "invocation"];
-            if (action === "custody-restore") keys.push("backup", "expectedBackupDigest");
-            if (!hasExactKeys(input, keys)) throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Invalid custody backup or restore input.");
+            if (action !== "custody-backup") keys.push("backup", "expectedBackupDigest");
+            if (action === "custody-advance") keys.push("expectedLocalHead");
+            if (!hasExactKeys(input, keys)) throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Invalid custody recovery input.");
             const evidence = decodeCasePackInvocation(input.invocation);
-            const result = action === "custody-backup"
-              ? await backupCustody(directory, input.expectedHead, input.expectedImportHead, evidence)
-              : await restoreCustody(directory, input.backup, input.expectedBackupDigest, input.expectedHead, input.expectedImportHead, evidence);
+            let result;
+            if (action === "custody-backup") result = await backupCustody(directory, input.expectedHead, input.expectedImportHead, evidence);
+            else if (action === "custody-restore") {
+              result = await restoreCustody(directory, input.backup, input.expectedBackupDigest, input.expectedHead, input.expectedImportHead, evidence);
+            } else {
+              result = await advanceCustody(directory, input.backup, input.expectedBackupDigest, input.expectedHead, input.expectedImportHead,
+                input.expectedLocalHead, evidence);
+            }
             writeJson(stdout, { ok: true, result });
             return CLI_EXIT.SUCCESS;
           }
