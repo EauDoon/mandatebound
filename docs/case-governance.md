@@ -215,4 +215,29 @@ mandatebound operator verify-register-choice --input verify-choice.json > verifi
   jq '.result.selectedRegister' verified-choice.json > restored-register.json
 ```
 
-Verification recreates the choice for those two exact histories and the frozen case head. It returns the unchanged selected v1 register on success. A mismatched pin, inapplicable decision, changed snapshot or substituted opposing copy fails verification. Use the restored register and independently retained selected head with `review-registered-decision` against a later case export. Keep the opposing register for audit. The choice records a local decision between the two supplied histories. Additional copies may exist. The owner label carries no identity authentication, and a choice establishes neither source truth nor legal effect.
+Verification recreates the choice for those two exact histories and the frozen case head. It returns the unchanged selected v1 register on success. A mismatched pin, inapplicable decision, changed snapshot or substituted opposing copy fails verification. Use `review-registered-decision` for the selected decision’s own scope. To decide whether the later desk can rely on the branch choice itself, use the handoff review below. Keep the opposing register for audit. The choice records a local decision between the two supplied histories. Additional copies may exist. The owner label carries no identity authentication, and a choice establishes neither source truth nor legal effect.
+
+### Review a choice at the current desk
+
+A decision can predate the owner's selection between two registers. Suppose both desks have the journal on which the decision was made. One desk appends a dispute and the owner chooses a register at that revision. The other desk appends a different dispute from their common starting point. The original decision can still apply on both branches. Reliance on the owner's later choice requires the receiving desk's case to contain the exact revision where the owner made it.
+
+Retain the complete `verify-register-choice` input as `verify-choice.json`. At the receiving desk obtain the register currently presented for use, its independently recorded head, and a fresh disposition source with the case export, its independent head, the matching evidence invocation and the participant submission. Preserve the frozen packet's two original sources as supplied.
+
+```sh
+jq -n --slurpfile handoff verify-choice.json --slurpfile register desk-register.json \
+  --slurpfile latest desk-source.json --arg pin "$desk_register_pin" \
+  '{handoff:$handoff[0],presented:{register:$register[0],expectedRegisterHead:$pin},latest:$latest[0]}' > desk-handoff.json
+mandatebound operator review-choice-handoff --input desk-handoff.json
+```
+
+The report names the frozen choice, both presented heads and the digest of the decision at the receiving desk's register tip. Read the three checks together.
+
+| Check | What to inspect |
+| --- | --- |
+| `caseHistory` | `same` and `descendant` include the revision where the choice was made. `older`, `divergent` and `different-intake` require establishing the correct choice ancestry. The common head and event count locate the last shared revision. |
+| `registerRelation` | `selected` identifies the exact chosen history. `selected-advanced` and `opposing-advanced` identify extensions of the respective copies. `opposing` identifies the exact opposing copy. `older` identifies a strict prefix of either known copy. `other` includes a different history that happens to end in the same decision. Inspect the new tip or recover the chosen register before relying on the selection. `presentedRevisionsInCase` reports whether the desk's journal covers each revision cited in the presented register. |
+| `decisionReview` | The chosen decision is reviewed against the current case using its frozen selected register. A transfer away and back, evidence change and restoration, closure or reopening can require reassessment. The current case owner and phase appear separately. |
+
+The CLI returns 0 with `canRely: true` when all three checks permit reliance. A valid `investigate` choice still has `ownerFollowUpRequired: true`. A completed review that withholds reliance returns 5 and lists the required actions. Malformed evidence or incorrect pins produce an error envelope. The command reads local inputs and returns a report. Keep the existing v1 journals, choices, registers and external pins.
+
+The result applies to the supplied case and register. It establishes no global register order, operator identity, real-world chronology, legal effect or authority to close the case.
