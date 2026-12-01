@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Advance a lagging custody directory from a verified backup using independent starting and target heads. The receiving desk keeps its original revision files and can retry each intervening transition.
+
 - Back up a local custody store with its original import boundary and restore historical request retries, ancestor review and subsequent writes in a fresh directory. Existing v1 cases and receipts are accepted.
 
 - Review the sequence of evidence changes since the last acknowledgment, bind a native v1 acknowledgment to the exact reviewed journal and verify it from a later confirmed export.
