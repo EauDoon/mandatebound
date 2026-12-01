@@ -135,6 +135,23 @@ Resume ordinary `custody-act`, `custody-refresh`, `custody-review` and `custody-
 
 Existing custody directories remain readable. Restored directories use a checkpoint record in slot zero and require a runtime with backup support. Portable case exports and custody receipts retain their v1 formats. A backup binds the supplied journal and local custody boundary. It does not establish operator identity or synchronize independent directories. The existing Windows directory-flush limitation also applies to restored custody.
 
+## Advance a lagging custody directory
+
+Use `custody-advance` when the directory you already work from needs later decisions from another desk on the same case history. First confirm the current head of your directory independently. Obtain the sending desk's backup, separately confirmed backup digest, original import head, target head and evidence for the target assessment. Review its intervening decisions before accepting that target.
+
+Prepare the same `restore-input.json` used above. Add the separately retained head of the receiving directory:
+
+```sh
+jq --arg start "$confirmed_local_head" '. + {expectedLocalHead: $start}' restore-input.json > advance-input.json
+mandatebound operator custody-advance --store ./receiving-custody --input advance-input.json
+```
+
+The starting head must be at or after the original import and strictly before the target in the backup. Both directories must share the import boundary. The local tip must match the confirmed start before a new write. The command replays the backup, checks its independent pins and target evidence, then atomically publishes every missing event in one new numbered file. Existing revision files keep their original bytes. Receipts and ancestor reviews address each intervening event individually.
+
+The successful v1 receipt identifies the target. An exact retry after a lost response returns `replayed: true` when that target is already in the directory, including after further work. If a writer moved the directory partway or onto another branch, exit 5 leaves its revisions in place. Use `custody-review` with the original ancestor, confirm the observed head separately and inspect the intervening decisions. Retry from a newly confirmed local head only if the sending history extends it. For sibling histories, keep both copies and review the divergence separately.
+
+Existing directories can be advanced directly. Once an advance record has been written, reading that directory requires a runtime supporting `custody-advance`. To move to a runtime that supports ordinary backup and restore, export a v1 custody backup at the confirmed tip and restore it into a fresh directory. The same local-filesystem and Windows durability limits apply.
+
 ## Reconcile detached receipts
 
 An operator who has the exported journal and another operator's v1 receipt can now check whether the claimed head appears anywhere in the adopted history. This works after moving the files to a different machine. It requires the case evidence used for the current export and a separately confirmed head.
