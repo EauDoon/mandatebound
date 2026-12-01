@@ -208,6 +208,8 @@ Open a portable case, assign evidence collection, track disputes and record an i
 
 After an evidence refresh, the owner can [inspect each changed reference and acknowledge the exact interval](docs/case-governance.md#review-and-acknowledge-an-evidence-change-interval).
 
+A custodian can [back up and restore the original custody history](docs/case-governance.md#back-up-and-restore-local-custody), including outstanding retries after a move to a fresh directory.
+
 A reviewer can [reconcile detached custody receipts](docs/case-governance.md#reconcile-detached-receipts) against a confirmed export, including older adopted receipts and competing histories.
 
 A case owner can [record a disposition for a competing receipt](docs/case-governance.md#record-and-review-an-owner-disposition) and verify whether that decision still applies after a later handoff.
