@@ -210,4 +210,4 @@ A reviewer can [reconcile detached custody receipts](docs/case-governance.md#rec
 
 A case owner can [record a disposition for a competing receipt](docs/case-governance.md#record-and-review-an-owner-disposition) and verify whether that decision still applies after a later handoff.
 
-When multiple receipt decisions apply, the custodian can [select an explicit successor for the next desk](docs/case-governance.md#select-a-replacement-receipt-decision).
+When multiple receipt decisions apply, the custodian can [select an explicit successor for the next desk](docs/case-governance.md#select-a-replacement-receipt-decision). When two desks hold competing successors, the owner can [compare their registers and hand off a verifiable choice](docs/case-governance.md#choose-between-sibling-register-copies).
