@@ -11,6 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createDefaultPlatformEngine } from "../dist/api.js";
 import { appealEventDigest } from "../dist/appeals.js";
+import { evaluationCaseFromBundle } from "../dist/bundle.js";
 import { CLI_EXIT, closeServerOnSignals, runCli, SIGNAL_EXIT } from "../dist/cli.js";
 import { sha256Digest } from "../dist/canonical.js";
 import { buildScenario, SIMULATION_SCENARIOS } from "../dist/simulator.js";
@@ -18,9 +19,11 @@ import { JsonlStore, MemoryStore, StoreError } from "../dist/store.js";
 import { deriveLiabilityDecisionId } from "../dist/validation.js";
 
 const DIGEST = `sha256:${"a".repeat(64)}`;
-// decide and preview accept only a complete evaluation case, so tests that
-// exercise the stub engine, stub store, or store-error mapping send a real one.
-const CASE_INPUT = JSON.stringify(buildScenario("principal").input);
+// The stub engine and store tests need a complete case. Use the static public
+// fixture's recorded pins for this test input; these are not external anchors.
+const { casePack } = JSON.parse(await readFile(new URL("./fixtures/retained-governance-input.json", import.meta.url), "utf8"));
+const bundle = casePack.nativeEvidenceBundle;
+const CASE_INPUT = JSON.stringify(evaluationCaseFromBundle(bundle, { pins: bundle.manifest.pins }));
 const CLI_PATH = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 function decision(overrides = {}) {
@@ -382,6 +385,7 @@ const ACTION_OPTIONS = {
   "operator custody-review": ["--store", "unused"],
   "operator custody-backup": ["--store", "unused"],
   "operator custody-restore": ["--store", "unused"],
+  "operator custody-advance": ["--store", "unused"],
   "operator receipt-verify": ["--expected-receipt-digest", DIGEST],
 };
 
@@ -405,7 +409,7 @@ test("help lists every dispatcher action, the simulate scenarios and the exit co
       `Command action is unsupported. Expected one of: ${command.actions.join(", ")}.`,
     );
   }
-  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 47);
+  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 48);
 
   assert.deepEqual(help.scenarios, ["all", ...SIMULATION_SCENARIOS]);
   for (const scenario of help.scenarios.filter((name) => name !== "all")) {

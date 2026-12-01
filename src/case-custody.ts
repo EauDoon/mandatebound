@@ -13,6 +13,7 @@ import { parseStrictJson } from "./strict-json.js";
 const MAX_BYTES = 1_048_576;
 const MAX_RECORDS = 512;
 const BACKUP_FORMAT = "MandateBoundCustodyBackup/v1";
+const ADVANCE_FORMAT = "MandateBoundCustodyAdvance/v1";
 // Permit the bounded backup envelope around a v1 case at its exact canonical limit.
 const BACKUP_LIMITS = { maxBytes: MAX_BYTES + 1024, maxNodes: 100_016, maxDepth: 34 };
 const pattern = /^\d{4}\.json$/u;
@@ -133,12 +134,23 @@ async function history(directory: string) {
   for (let i = 1; i < count; i++) {
     const { record, size } = await readSlot(directory, i, remaining);
     remaining -= size;
-    const entry = record as { previous?: unknown; head?: unknown; event?: CaseFile["events"][number] } | null;
-    if (!entry || Object.keys(entry).length !== 3 || entry.previous !== head || !entry.event
-      || !isSha256Digest(entry.head) || governanceEventHead(head, entry.event) !== entry.head) throw invalid();
-    head = entry.head;
-    events.push(entry.event);
-    positions.push({ head, length: events.length });
+    if (!isPlainObject(record) || record.previous !== head || !isSha256Digest(record.head)) throw invalid();
+    let suffix: unknown[];
+    if (record.format === ADVANCE_FORMAT) {
+      if (!exactKeys(record, ["format", "previous", "head", "events"]) || !Array.isArray(record.events)
+        || !record.events.length || events.length + record.events.length > MAX_RECORDS) throw invalid();
+      suffix = record.events;
+    } else {
+      if (!exactKeys(record, ["previous", "head", "event"])) throw invalid();
+      suffix = [record.event];
+    }
+    for (const event of suffix) {
+      if (!isPlainObject(event)) throw invalid();
+      head = governanceEventHead(head, event);
+      events.push(event);
+      positions.push({ head, length: events.length });
+    }
+    if (head !== record.head) throw invalid();
   }
   return { file: verifyGovernanceJournal({ format: first.format, events, head }, head), positions, nextSlot: count };
 }
@@ -183,14 +195,44 @@ export async function backupCustody(directory: string, pin: unknown, expectedImp
   });
 }
 
+function confirmedBackup(value: unknown, expectedBackupDigest: unknown,
+  pin: unknown, expectedImportHead: unknown, evidence: CaseAssessmentInput) {
+  if (![expectedBackupDigest, pin, expectedImportHead].every(isSha256Digest)) throw invalid("Independent backup, tip and import pins are required.");
+  const parsed = readBackup(value);
+  const { backup, file } = parsed;
+  if (backup.backupDigest !== expectedBackupDigest || backup.importHead !== expectedImportHead || file.head !== pin) throw conflict();
+  handoffGovernanceCase(file, pin, evidence);
+  return parsed;
+}
+
 /** Validate pins and evidence before publishing the entire recovery point as a single initial slot. */
 export async function restoreCustody(directory: string, value: unknown, expectedBackupDigest: unknown,
   pin: unknown, expectedImportHead: unknown, evidence: CaseAssessmentInput) {
-  if (![expectedBackupDigest, pin, expectedImportHead].every(isSha256Digest)) throw invalid("Independent backup, tip and import pins are required.");
-  const { backup, file } = readBackup(value);
-  if (backup.backupDigest !== expectedBackupDigest || backup.importHead !== expectedImportHead || file.head !== pin) throw conflict();
-  handoffGovernanceCase(file, pin, evidence);
+  const { backup, file } = confirmedBackup(value, expectedBackupDigest, pin, expectedImportHead, evidence);
   return seedCustody(directory, backup, backup.importHead, file.head);
+}
+
+/** Append only the confirmed backup suffix; existing local revision files remain in place. */
+export async function advanceCustody(directory: string, value: unknown, expectedBackupDigest: unknown,
+  pin: unknown, expectedImportHead: unknown, localPin: unknown, evidence: CaseAssessmentInput) {
+  if (!isSha256Digest(localPin)) throw invalid("An independent starting head for this directory is required.");
+  const { backup, file, positions } = confirmedBackup(value, expectedBackupDigest, pin, expectedImportHead, evidence);
+  const start = positions.find(position => position.head === localPin);
+  if (!start || start.head === file.head) throw conflict();
+  return filesystem(async () => {
+    const local = await history(directory);
+    if (local.positions[0]!.head !== backup.importHead) throw conflict();
+    if (!local.positions.some(position => position.head === file.head)) {
+      if (local.file.head !== localPin) throw conflict();
+      const record = { format: ADVANCE_FORMAT, previous: localPin, head: file.head, events: file.events.slice(start.length) };
+      if (await publish(directory, local.nextSlot, record)) return receipt(file.head, false);
+      // A racing writer may have published this target or a conflicting successor.
+      const winner = await history(directory);
+      if (!winner.positions.some(position => position.head === file.head)) throw conflict();
+    }
+    await syncDirectory(directory);
+    return receipt(file.head, true);
+  });
 }
 
 type Mutation = { kind: "act"; event: unknown } | { kind: "refresh"; evidence: CaseAssessmentInput; actor: unknown; at: unknown; reason: unknown };
