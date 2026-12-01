@@ -380,6 +380,8 @@ const ACTION_OPTIONS = {
   "operator custody-refresh": ["--store", "unused"],
   "operator custody-export": ["--store", "unused"],
   "operator custody-review": ["--store", "unused"],
+  "operator custody-backup": ["--store", "unused"],
+  "operator custody-restore": ["--store", "unused"],
   "operator receipt-verify": ["--expected-receipt-digest", DIGEST],
 };
 
