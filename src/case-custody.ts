@@ -26,8 +26,11 @@ const unavailable = () => new StoreError("ALB_STORE_OPEN", "Local custody direct
 
 // The custodian controls this directory and its ancestry. Symlinks and special files
 // are never accepted as journals. Staging debris does not occupy a revision.
-async function slots(directory: string): Promise<number> {
+async function checkDirectory(directory: string) {
   if (!(await lstat(directory)).isDirectory()) throw invalid("Expected a directory.");
+}
+async function slots(directory: string): Promise<number> {
+  await checkDirectory(directory);
   const names: string[] = [];
   const dir = await opendir(directory);
   for await (const entry of dir) {
@@ -120,9 +123,9 @@ function readStart(record: unknown) {
   const file = verifyGovernanceJournal(record, (record as Partial<CaseFile> | null)?.head);
   return { file, positions: [{ head: file.head, length: file.events.length }] };
 }
-async function history(directory: string) {
-  const count = await slots(directory);
-  if (count === 0) throw unavailable();
+// A requested position can lie inside a restored checkpoint or advance record.
+// Finish checking that physical record before returning its verified snapshot.
+async function readRecords(directory: string, count: number, through?: string) {
   // One full starting case plus subsequent events. Per-record envelopes add under
   // 256 bytes per event to the canonical case's existing 1 MiB limit.
   let remaining = BACKUP_LIMITS.maxBytes + MAX_RECORDS * 256;
@@ -131,8 +134,14 @@ async function history(directory: string) {
   const { file: first, positions } = readStart(start.record);
   const events = [...first.events];
   let head = first.head;
-  for (let i = 1; i < count; i++) {
-    const { record, size } = await readSlot(directory, i, remaining);
+  let reached = through !== undefined && positions.some(position => position.head === through);
+  for (let i = 1; i < count && !reached; i++) {
+    const { record, size } = await readSlot(directory, i, remaining).catch((error: unknown) => {
+      if (through !== undefined && code(error) === "ENOENT") {
+        throw new GovernanceError(true, "The confirmed recovery head was not reached before the next missing custody revision.");
+      }
+      throw error;
+    });
     remaining -= size;
     if (!isPlainObject(record) || record.previous !== head || !isSha256Digest(record.head)) throw invalid();
     let suffix: unknown[];
@@ -149,10 +158,17 @@ async function history(directory: string) {
       head = governanceEventHead(head, event);
       events.push(event);
       positions.push({ head, length: events.length });
+      if (head === through) reached = true;
     }
     if (head !== record.head) throw invalid();
   }
-  return { file: verifyGovernanceJournal({ format: first.format, events, head }, head), positions, nextSlot: count };
+  if (through !== undefined && !reached) throw conflict();
+  return { file: verifyGovernanceJournal({ format: first.format, events, head }, head), positions };
+}
+async function history(directory: string) {
+  const count = await slots(directory);
+  if (count === 0) throw unavailable();
+  return { ...await readRecords(directory, count), nextSlot: count };
 }
 function receipt(committedHead: string, replayed: boolean) {
   return { format: "MandateBoundCustodyReceipt/v1", committedHead, replayed };
@@ -192,6 +208,22 @@ export async function backupCustody(directory: string, pin: unknown, expectedImp
     if (positions[0]!.head !== expectedImportHead) throw conflict();
     handoffGovernanceCase(file, pin, evidence);
     return backupFor(file, expectedImportHead);
+  });
+}
+
+/** Recover one externally confirmed cutoff, without reading later revision files or writing to the source. */
+export async function recoverCustodyPrefix(directory: string, pin: unknown, expectedImportHead: unknown, evidence: CaseAssessmentInput) {
+  if (!isSha256Digest(pin) || !isSha256Digest(expectedImportHead)) {
+    throw invalid("Independent recovery and original import heads are required.");
+  }
+  return filesystem(async () => {
+    await checkDirectory(directory);
+    const { file, positions } = await readRecords(directory, MAX_RECORDS, pin);
+    if (positions[0]!.head !== expectedImportHead) throw conflict();
+    const cutoff = positions.find(position => position.head === pin)!;
+    const prefix = { format: file.format, events: file.events.slice(0, cutoff.length), head: pin };
+    handoffGovernanceCase(prefix, pin, evidence);
+    return { format: "MandateBoundCustodyRecovery/v1", scope: "confirmed-prefix-only", backup: backupFor(prefix, expectedImportHead) };
   });
 }
 
