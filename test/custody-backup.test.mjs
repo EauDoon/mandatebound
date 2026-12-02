@@ -294,11 +294,83 @@ test("the backup envelope can exceed one MiB around a full-size valid case with 
   const readBack = await checked("custody-backup", pins, target);
   assert.equal(backupPin(readBack), retainedDigest);
   assert.equal(heads(readBack.caseFile).at(-1), large.head);
+  assert.equal(backupPin((await checked("custody-recover-prefix", pins, target)).backup), retainedDigest);
 });
 
 function expectedReceipt(head, replayed) {
   return {format: "MandateBoundCustodyReceipt/v1", committedHead: head, replayed};
 }
+
+test("recover a confirmed native prefix past an unreadable tail using historical evidence and the original boundary", async () => {
+  const local = join(directory, "damaged later revision");
+  await checked("custody-init", importInput, local);
+  const transfer = await checked("custody-act", localAct, local);
+  const atTransfer = {expectedHead: transfer.committedHead, expectedImportHead: imported.head, invocation: evidence};
+  const retained = await checked("custody-backup", atTransfer, local);
+  const refreshed = await checked("custody-refresh", localRefresh, local);
+  await writeFile(join(local, "0002.json"), "{truncated");
+  const original = await revisionBytes(local);
+  await checked("custody-backup", atTransfer, local, 3);
+  const recovered = await checked("custody-recover-prefix", atTransfer, local);
+  assert.deepEqual(recovered, {format: "MandateBoundCustodyRecovery/v1", scope: "confirmed-prefix-only", backup: retained});
+
+  const clean = join(directory, "clean prefix recovery");
+  await checked("custody-restore", {...atTransfer, backup: recovered.backup, expectedBackupDigest: backupPin(retained)}, clean);
+  assert.deepEqual(await checked("custody-backup", atTransfer, clean), retained);
+  assert.deepEqual(await checked("custody-act", localAct, clean), expectedReceipt(transfer.committedHead, true));
+  await checked("custody-review", {expectedHead: opened.head, invocation: evidence}, clean, 5);
+  await checked("custody-export", {expectedHead: refreshed.committedHead, invocation: missing}, clean, 5);
+  await checked("custody-recover-prefix", {...atTransfer, expectedHead: refreshed.committedHead, invocation: missing}, local, 3);
+  await checked("custody-recover-prefix", {...atTransfer, invocation: missing}, local, 5);
+  await checked("custody-recover-prefix", {...atTransfer, expectedImportHead: opened.head}, local, 5);
+  assert.deepEqual(await revisionBytes(local), original);
+});
+
+test("interior cutoffs in both restored and advanced records exclude subsequent valid changes", async () => {
+  const head = heads(tip).at(-2);
+  const request = {expectedHead: head, expectedImportHead: imported.head, invocation: evidence};
+  const body = {format: backup.format, importHead: imported.head,
+    caseFile: {format: tip.format, events: tip.events.slice(0, -1), head}};
+  const expected = {...body, backupDigest: digest(body)};
+  for (const mode of ["restored", "advanced"]) {
+    const local = join(directory, "interior cutoff " + mode);
+    if (mode === "restored") await checked("custody-restore", packet, local);
+    else {
+      await checked("custody-init", importInput, local);
+      await checked("custody-advance", {...packet, expectedLocalHead: imported.head}, local);
+    }
+    const result = await checked("custody-recover-prefix", request, local);
+    assert.deepEqual(result.backup, expected);
+    assert.deepEqual(heads(result.backup.caseFile), heads(tip).slice(0, -1));
+    await checked("custody-recover-prefix", {...request, expectedHead: opened.head}, local, 5);
+    assert.deepEqual(await checked("custody-backup", backupInput, local), backup);
+
+    if (mode === "advanced") {
+      // Keep both content hashes consistent but break the later transition inside
+      // the same physical record. Its earlier interior head cannot be salvaged.
+      const path = join(local, "0001.json");
+      const segment = JSON.parse(await readFile(path, "utf8"));
+      segment.events[1].at = "1990-01-01T00:00:00.000Z";
+      segment.head = digest({format: tip.format, previous: head, event: segment.events[1]});
+      await writeFile(path, JSON.stringify(segment));
+      await checked("custody-recover-prefix", request, local, 3);
+    }
+  }
+});
+
+test("prefix recovery stops at missing physical revisions and never skips to a later slot", async () => {
+  const local = join(directory, "missing middle");
+  await checked("custody-init", importInput, local);
+  await checked("custody-act", localAct, local);
+  await checked("custody-refresh", localRefresh, local);
+  await rm(join(local, "0001.json"));
+  const original = await revisionBytes(local);
+  await checked("custody-backup", backupInput, local, 3);
+  await checked("custody-recover-prefix", backupInput, local, 5);
+  const recovered = await checked("custody-recover-prefix", {...backupInput, expectedHead: imported.head, invocation: evidence}, local);
+  assert.deepEqual(recovered.backup.caseFile, imported);
+  assert.deepEqual(await revisionBytes(local), original);
+});
 async function revisionBytes(path) {
   const names = (await readdir(path)).filter(name => /^\d{4}\.json$/u.test(name)).sort();
   return Object.fromEntries(await Promise.all(names.map(async name => [name, await readFile(join(path, name))])));
