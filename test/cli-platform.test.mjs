@@ -386,6 +386,7 @@ const ACTION_OPTIONS = {
   "operator custody-backup": ["--store", "unused"],
   "operator custody-restore": ["--store", "unused"],
   "operator custody-advance": ["--store", "unused"],
+  "operator custody-recover-prefix": ["--store", "unused"],
   "operator receipt-verify": ["--expected-receipt-digest", DIGEST],
 };
 
@@ -409,7 +410,7 @@ test("help lists every dispatcher action, the simulate scenarios and the exit co
       `Command action is unsupported. Expected one of: ${command.actions.join(", ")}.`,
     );
   }
-  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 48);
+  assert.equal(withActions.find((command) => command.name === "operator").actions.length, 49);
 
   assert.deepEqual(help.scenarios, ["all", ...SIMULATION_SCENARIOS]);
   for (const scenario of help.scenarios.filter((name) => name !== "all")) {

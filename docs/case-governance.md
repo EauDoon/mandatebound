@@ -152,6 +152,22 @@ The successful v1 receipt identifies the target. An exact retry after a lost res
 
 Existing directories can be advanced directly. Once an advance record has been written, reading that directory requires a runtime supporting `custody-advance`. To move to a runtime that supports ordinary backup and restore, export a v1 custody backup at the confirmed tip and restore it into a fresh directory. The same local-filesystem and Windows durability limits apply.
 
+## Recover a confirmed historical prefix
+
+If a custody directory has lost a later revision, ordinary backup and export stop. Use `custody-recover-prefix` to reconstruct a separately confirmed earlier recovery point into a portable v1 backup. Obtain the original import head, the exact head you need to recover, and the evidence and anchors for the assessment at that head. A head before the original local import cannot be recovered as a local custody position.
+
+```sh
+jq -n --arg cutoff "$confirmed_recovery_head" --arg start "$confirmed_import_head" \
+  --slurpfile inv historical-invocation.json \
+  '{expectedHead:$cutoff,expectedImportHead:$start,invocation:$inv[0]}' > prefix-input.json
+mandatebound operator custody-recover-prefix --store ./original-custody --input prefix-input.json > prefix-response.json &&
+  jq -e '.result | select(.scope == "confirmed-prefix-only") | .backup' prefix-response.json > prefix-backup.json
+```
+
+The command reads consecutive numbered records from the start. It stops after verifying the complete physical record containing the cutoff. This includes the entire starting checkpoint or multi-event advance when the cutoff is inside it. A gap, unreadable record or invalid transition required to reach that point prevents recovery. The output contains the original import boundary and only the case events through the requested head. Later physical records are never opened.
+
+The response scope is `confirmed-prefix-only`. The source directory stays untouched, and the recovered file makes no claim about later decisions or today's tip. Record the recovered backup digest separately. Use your confirmed cutoff and import pins and historical invocation with `custody-restore` in a fresh directory. A runtime that already supports v1 custody backups can perform the restore. Receipts between import and cutoff can be retried there. Keep the original store and reconcile any independently retained later receipts before resuming case work.
+
 ## Reconcile detached receipts
 
 An operator who has the exported journal and another operator's v1 receipt can now check whether the claimed head appears anywhere in the adopted history. This works after moving the files to a different machine. It requires the case evidence used for the current export and a separately confirmed head.
