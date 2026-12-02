@@ -12,6 +12,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Recover a separately confirmed historical custody prefix into a portable v1 backup when later revisions are missing or unreadable. Recovery preserves the original custody boundary and works with existing restore clients.
+
 - Advance a lagging custody directory from a verified backup using independent starting and target heads. The receiving desk keeps its original revision files and can retry each intervening transition.
 
 - Back up a local custody store with its original import boundary and restore historical request retries, ancestor review and subsequent writes in a fresh directory. Existing v1 cases and receipts are accepted.
