@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Batch comparisons verify each case once per input side and reuse that assessment for the comparison. Cases retain their independently supplied anchors.
+
 ### Added
 
 - Recover a separately confirmed historical custody prefix into a portable v1 backup when later revisions are missing or unreadable. Recovery preserves the original custody boundary and works with existing restore clients.
