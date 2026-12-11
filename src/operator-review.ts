@@ -10,7 +10,7 @@ import {
 } from "./casepack/primitives.js";
 import { ENGINE_VERSION, PROTOCOL_VERSION, RELEASE_VERSION } from "./version.js";
 
-function rawSnapshots(anchors: CasePackVerificationAnchors) {
+export function rawSnapshots(anchors: CasePackVerificationAnchors) {
   const values = anchors.rawEvidence ?? [];
   if (!Array.isArray(values) || values.length > MAX_RAW_EVIDENCE_REFERENCES) throw new OperatorInputError("Raw evidence count is invalid.");
   const ids = new Set<string>();

@@ -1,7 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
-import { sha256Bytes } from "./canonical.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { compareAnchorMetadata, inventoryCaseEvidence } from "./operator-review.js";
+import { compareAnchorMetadata, inventoryCaseEvidence, rawSnapshots } from "./operator-review.js";
 import { createCaseReport } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -20,15 +19,13 @@ function evidenceContext(input: CaseAssessmentInput) {
 
 /** Group requests by reference ID without retrieving or exposing evidence bodies or locations. */
 export function planCaseCollection(input: CaseAssessmentInput) {
-  inventoryCaseEvidence(input); // Reuse the bounded raw-byte validation shared with inventory.
+  const supplied = new Map(rawSnapshots(input.anchors).map((item) => [item.referenceId, item]));
   const { pack, boundary } = evidenceContext(input);
   const descriptors = [
     ...(pack?.protocolEvidence ?? []).map((item) => ({ kind: "protocol", id: item.envelopeId, ...item.rawEvidence })),
     ...(pack?.externalTrustSnapshot?.discoveryMaterials ?? []).map((item) => ({ kind: "discovery", id: item.materialId, ...item.rawEvidence })),
     ...(pack?.delegationContext.evidenceReferences ?? []).map((item, index) => ({ kind: "delegation", id: String(index), byteLength: null, ...item })),
   ];
-  const supplied = new Map((input.anchors.rawEvidence ?? []).map((item) => [item.referenceId,
-    { digest: sha256Bytes(item.bytes), byteLength: item.bytes.byteLength }]));
   const requests = [...new Set(descriptors.map((item) => item.reference.referenceId))].sort().map((referenceId) => {
     const records = descriptors.filter((item) => item.reference.referenceId === referenceId);
     const digests = [...new Set(records.map((item) => item.digest))].sort();
