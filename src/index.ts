@@ -1,6 +1,12 @@
 export * from "./appeals.js";
-export * from "./operator.js";
-export * from "./operator-review.js";
+export {
+  type CaseAssessmentInput, type NamedCaseAssessment, type CaseTriageItem, MAX_ASSESSMENT_CASES, OperatorInputError,
+  assessCases, compareCaseAssessments, createCaseReviewQueue, createEvidenceChecklist, renderCaseReviewQueueCsv, triageCase,
+} from "./operator.js";
+export {
+  compareCaseAnchorContext, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, createAssessmentReceipt,
+  createCrossCaseDossier, inventoryCaseEvidence, verifyAssessmentReceipt,
+} from "./operator-review.js";
 export * from "./operator-evidence.js";
 export * from "./store-audit.js";
 export * from "./ap2-dispute.js";
