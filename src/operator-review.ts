@@ -139,14 +139,20 @@ export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAsse
 /** Context drift is shown explicitly and never silently treated as evidence improvement. */
 export function compareCaseAnchorContext(before: CaseAssessmentInput, after: CaseAssessmentInput) {
   const { left, right } = comparisonContext(before, after);
-  const old = anchorContext(before.anchors);
-  const current = anchorContext(after.anchors);
-  const changes = (Object.keys(old) as (keyof typeof old)[]).filter((key) => JSON.stringify(old[key]) !== JSON.stringify(current[key]));
+  const { old, current, changes } = compareAnchorMetadata(before.anchors, after.anchors);
   return { format: "MandateBoundAnchorComparison/v1" as const,
     sameCase: left.casePackId !== undefined && left.casePackId === right.casePackId,
     valid: left.valid && right.valid, legalEffect: "not-determined" as const,
     changed: changes.length > 0, changes, before: old, after: current,
     note: "Context changes require review. Supplied anchors are not authenticated by this comparison." };
+}
+
+/** Compare supplied anchors independently of case report generation. */
+export function compareAnchorMetadata(before: CasePackVerificationAnchors, after: CasePackVerificationAnchors) {
+  const old = anchorContext(before);
+  const current = anchorContext(after);
+  const changes = (Object.keys(old) as (keyof typeof old)[]).filter((key) => JSON.stringify(old[key]) !== JSON.stringify(current[key]));
+  return { old, current, changes };
 }
 
 /** Preserve reproducible assessment metadata without including evidence bodies. */

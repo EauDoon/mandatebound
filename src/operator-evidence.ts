@@ -1,7 +1,7 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { sha256Bytes } from "./canonical.js";
-import { assessCases, compareCaseAssessments, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { compareCaseAnchorContext, inventoryCaseEvidence } from "./operator-review.js";
+import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
+import { compareAnchorMetadata, inventoryCaseEvidence } from "./operator-review.js";
 import { createCaseReport } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -228,18 +228,21 @@ export function summarizeBatchFindings(inputs: readonly NamedCaseAssessment[]) {
 export function compareCaseBatches(before: readonly NamedCaseAssessment[], after: readonly NamedCaseAssessment[]) {
   const left = assessCases(before);
   const right = assessCases(after);
-  const old = new Map(before.map((item) => [item.id, item]));
-  const current = new Map(after.map((item) => [item.id, item]));
+  // assessCases preserves input order. Reuse only this invocation's verified
+  // reports; two cases with the same bytes may have different anchors.
+  const old = new Map(left.cases.map(({ id, report }, i) => [id, { report, anchors: before[i]!.anchors }]));
+  const current = new Map(right.cases.map(({ id, report }, i) => [id, { report, anchors: after[i]!.anchors }]));
   const cases = [...new Set([...old.keys(), ...current.keys()])].sort().map((id) => {
     const previous = old.get(id);
     const next = current.get(id);
-    const assessment = previous === undefined || next === undefined ? null : compareCaseAssessments(previous, next);
-    const context = previous === undefined || next === undefined ? null : compareCaseAnchorContext(previous, next);
+    const assessment = previous && next
+      ? compareAssessmentReports(previous.report, previous.anchors, next.report, next.anchors) : null;
+    const contextChanges = previous && next ? compareAnchorMetadata(previous.anchors, next.anchors).changes : [];
     return { id, change: previous === undefined ? "added" : next === undefined ? "removed" : "retained",
-      beforeValid: left.cases.find((item) => item.id === id)?.report.valid ?? null,
-      afterValid: right.cases.find((item) => item.id === id)?.report.valid ?? null,
+      beforeValid: previous?.report.valid ?? null,
+      afterValid: next?.report.valid ?? null,
       comparable: assessment?.comparable ?? null, regression: next === undefined || assessment?.hasRegression === true,
-      contextChanges: context?.changes ?? [], assessment };
+      contextChanges, assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
   const hasContextDrift = cases.some((item) => item.contextChanges.length > 0);

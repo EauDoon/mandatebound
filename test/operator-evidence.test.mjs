@@ -244,6 +244,22 @@ test("batch revision comparison retains additions, removals, invalid cases and a
   assert.equal((await cli("batch-diff", { before, after, extra: true })).code, 3);
 });
 
+test("batch comparisons retain each case's own evidence context when pack bytes are shared", async () => {
+  const ready = input();
+  const missing = { ...ready, anchors: { ...ready.anchors, rawEvidence: [] } };
+  const before = [{ id: "north", ...ready }, { id: "south", ...missing }];
+  const after = [{ id: "south", ...ready }, { id: "north", ...missing }];
+  const { code, body } = await cli("batch-diff", { before, after });
+  assert.equal(code, 5);
+  for (const row of body.result.cases) {
+    const previous = before.find(item => item.id === row.id);
+    const next = after.find(item => item.id === row.id);
+    assert.deepEqual(row.assessment, sdk.compareCaseAssessments(previous, next));
+    assert.deepEqual(row.contextChanges, sdk.compareCaseAnchorContext(previous, next).changes);
+    assert.equal(row.afterValid, row.id === "south");
+  }
+});
+
 test("discovery and checkpoint-key windows expose expiry without promoting trust", () => {
   const value = input();
   const publicJwk = generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" });

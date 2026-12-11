@@ -152,9 +152,15 @@ export function renderCaseReviewQueueCsv(queue: ReturnType<typeof createCaseRevi
 export function compareCaseAssessments(before: CaseAssessmentInput, after: CaseAssessmentInput) {
   const left = createCaseReport(before.casePack, before.anchors);
   const right = createCaseReport(after.casePack, after.anchors);
+  return compareAssessmentReports(left, before.anchors, right, after.anchors);
+}
+
+/** Internal projection of reports already verified for these inputs. */
+export function compareAssessmentReports(left: MandateBoundCaseReport, before: CasePackVerificationAnchors,
+  right: MandateBoundCaseReport, after: CasePackVerificationAnchors) {
   const comparable = left.casePackId !== undefined && left.casePackId === right.casePackId
-    && before.anchors.coveragePolicyDigest === after.anchors.coveragePolicyDigest
-    && before.anchors.coverageContractDigest === after.anchors.coverageContractDigest;
+    && before.coveragePolicyDigest === after.coveragePolicyDigest
+    && before.coverageContractDigest === after.coverageContractDigest;
   const changes = comparable ? Object.keys(left.status).flatMap((key) => {
     const area = key as keyof typeof left.status;
     const previous = left.status[area];
