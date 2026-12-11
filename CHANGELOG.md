@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Collection plans verify each case once and reuse the validated raw-evidence inventory when matching requests to supplied bytes.
+
 - Batch comparisons verify each case once per input side and reuse that assessment for the comparison. Cases retain their independently supplied anchors.
 
 ### Added
