@@ -378,11 +378,24 @@ test("single and batch comparisons explain which inputs prevent comparison", asy
     assert.equal(result.hasRegression, false);
     assert.deepEqual(result.changes, []);
     assert.deepEqual(batch.body.result.cases[0].assessment, result);
+    for (const command of ["coverage-diff", "envelope-diff", "finding-diff"]) {
+      const detail = await cli(command, { before, after });
+      assert.equal(detail.code, 3);
+      assert.equal(detail.body.result.comparable, false);
+      assert.equal(detail.body.result.reason, reason);
+      assert.equal(detail.body.result.hasRegression, false);
+      assert.deepEqual(detail.body.result.changes, []);
+    }
   }
   const later = repack(value, { createdAt: "2026-07-23T00:01:00.000Z" });
   const compatible = sdk.compareCaseAssessments(value, later);
   assert.equal(compatible.comparable, true);
   assert.equal(compatible.reason, "Same case identifier and coverage anchors.");
+  for (const compare of [sdk.compareCaseCoverage, sdk.compareCaseEnvelopes, sdk.compareCaseFindings]) {
+    const detail = compare(value, later);
+    assert.equal(detail.comparable, true);
+    assert.equal("reason" in detail, false);
+  }
 });
 
 test("batch revision comparison retains additions, removals, invalid cases and anchor drift", async () => {

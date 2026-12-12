@@ -158,8 +158,8 @@ export function compareCaseAssessments(before: CaseAssessmentInput, after: CaseA
   return compareAssessmentReports(left, before.anchors, right, after.anchors);
 }
 
-/** Internal projection of reports already verified for these inputs. */
-export function compareAssessmentReports(left: MandateBoundCaseReport, before: CasePackVerificationAnchors,
+/** Shared eligibility check for summary and detailed comparisons. */
+export function assessmentCompatibility(left: MandateBoundCaseReport, before: CasePackVerificationAnchors,
   right: MandateBoundCaseReport, after: CasePackVerificationAnchors) {
   const reasons: string[] = [];
   if (left.casePackId === undefined) reasons.push("Before case identifier unavailable.");
@@ -169,7 +169,13 @@ export function compareAssessmentReports(left: MandateBoundCaseReport, before: C
   }
   if (before.coveragePolicyDigest !== after.coveragePolicyDigest) reasons.push("Coverage policy digests differ.");
   if (before.coverageContractDigest !== after.coverageContractDigest) reasons.push("Coverage contract digests differ.");
-  const comparable = reasons.length === 0;
+  return reasons.length === 0 ? { comparable: true as const } : { comparable: false as const, reason: reasons.join(" ") };
+}
+
+/** Internal projection of reports already verified for these inputs. */
+export function compareAssessmentReports(left: MandateBoundCaseReport, before: CasePackVerificationAnchors,
+  right: MandateBoundCaseReport, after: CasePackVerificationAnchors) {
+  const { comparable, reason } = assessmentCompatibility(left, before, right, after);
   const changes = comparable ? Object.keys(left.status).flatMap((key) => {
     const area = key as keyof typeof left.status;
     const previous = left.status[area];
@@ -187,6 +193,6 @@ export function compareAssessmentReports(left: MandateBoundCaseReport, before: C
       ...(right.casePackDigest === undefined ? {} : { casePackDigest: right.casePackDigest }) },
     changes,
     hasRegression: comparable && ((left.valid && !right.valid) || changes.some((item) => item.regression)),
-    reason: comparable ? "Same case identifier and coverage anchors." : reasons.join(" "),
+    reason: reason ?? "Same case identifier and coverage anchors.",
   };
 }
