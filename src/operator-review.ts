@@ -1,6 +1,6 @@
 import type { CasePackVerificationAnchors, MandateBoundCasePack } from "./casepack.js";
 import { canonicalBytes, isSha256Digest, sha256Bytes, sha256Digest } from "./canonical.js";
-import { assessCases, OperatorInputError, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
+import { assessCases, assessmentCompatibility, OperatorInputError, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
 import { createCaseReport, type MandateBoundCaseReport } from "./report.js";
 import {
   CASEPACK_CANONICAL_LIMITS,
@@ -94,35 +94,33 @@ export function inventoryFromReport(input: CaseAssessmentInput, report: MandateB
 function comparisonContext(before: CaseAssessmentInput, after: CaseAssessmentInput) {
   const left = createCaseReport(before.casePack, before.anchors);
   const right = createCaseReport(after.casePack, after.anchors);
-  const comparable = left.casePackId !== undefined && left.casePackId === right.casePackId
-    && before.anchors.coveragePolicyDigest === after.anchors.coveragePolicyDigest
-    && before.anchors.coverageContractDigest === after.anchors.coverageContractDigest;
-  return { left, right, comparable };
+  const compatibility = assessmentCompatibility(left, before.anchors, right, after.anchors);
+  return { left, right, compatibility };
 }
 
 /** Same-case, same-coverage-anchor changes, not a confidence score. */
 export function compareCaseCoverage(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, comparable } = comparisonContext(before, after);
+  const { left, right, compatibility } = comparisonContext(before, after);
   const old = new Map(left.coverage.map((item) => [item.requirementId, item]));
   const current = new Map(right.coverage.map((item) => [item.requirementId, item]));
-  const changes = comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
+  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
     const unchanged = previous?.status === next?.status && previous?.matchedEnvelopes === next?.matchedEnvelopes;
     return unchanged ? [] : [{ requirementId: id, before: previous, after: next,
       regression: previous?.status === "satisfied" && next?.status !== "satisfied" }];
   }) : [];
-  return { format: "MandateBoundCoverageComparison/v1" as const, comparable,
+  return { format: "MandateBoundCoverageComparison/v1" as const, ...compatibility,
     legalEffect: "not-determined" as const, beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     beforeValid: left.valid, afterValid: right.valid, changes, hasRegression: changes.some((item) => item.regression) };
 }
 
 /** Show eligibility transitions even when aggregate assurance is unchanged. */
 export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, comparable } = comparisonContext(before, after);
+  const { left, right, compatibility } = comparisonContext(before, after);
   const old = new Map(left.envelopes.map((item) => [item.envelopeId, item]));
   const current = new Map(right.envelopes.map((item) => [item.envelopeId, item]));
-  const changes = comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
+  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
     const unchanged = previous?.integrityStatus === next?.integrityStatus
@@ -134,14 +132,14 @@ export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAss
       regression: (previous?.evidenceEligible === true && next?.evidenceEligible !== true)
         || (previous?.integrityStatus === "satisfied" && next?.integrityStatus !== "satisfied") }];
   }) : [];
-  return { format: "MandateBoundEnvelopeComparison/v1" as const, comparable,
+  return { format: "MandateBoundEnvelopeComparison/v1" as const, ...compatibility,
     legalEffect: "not-determined" as const, beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     beforeValid: left.valid, afterValid: right.valid, changes, hasRegression: changes.some((item) => item.regression) };
 }
 
 /** Compare verifier issue identities and multiplicities, never raw exception text. */
 export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, comparable } = comparisonContext(before, after);
+  const { left, right, compatibility } = comparisonContext(before, after);
   const counts = (report: typeof left) => {
     const entries = new Map<string, { code: string; path: string; count: number }>();
     for (const item of report.findings) {
@@ -152,14 +150,14 @@ export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAsse
   };
   const old = counts(left);
   const current = counts(right);
-  const changes = comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((key) => {
+  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((key) => {
     const previous = old.get(key);
     const next = current.get(key);
     const identity = next ?? previous;
     if (identity === undefined || previous?.count === next?.count) return [];
     return [{ code: identity.code, path: identity.path, beforeCount: previous?.count ?? 0, afterCount: next?.count ?? 0 }];
   }) : [];
-  return { format: "MandateBoundFindingComparison/v1" as const, comparable,
+  return { format: "MandateBoundFindingComparison/v1" as const, ...compatibility,
     beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     legalEffect: "not-determined" as const, beforeValid: left.valid, afterValid: right.valid,
     changes, hasRegression: changes.some((item) => item.afterCount > item.beforeCount),
