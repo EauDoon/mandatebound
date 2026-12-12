@@ -34,11 +34,29 @@ export function summarizeCaseSources(input: CaseAssessmentInput) {
   const envelopes = pack?.protocolEvidence ?? [];
   const coverage = new Map(report.coverage.map((item) => [item.requirementId, item]));
   const verified = new Map(report.envelopes.map((item) => [item.envelopeId, item]));
-  const sources = [...new Set([...requirements, ...envelopes].map((item) => item.sourceId))].sort().map((sourceId) => {
-    const items = envelopes.filter((item) => item.sourceId === sourceId);
-    return { sourceId, envelopes: items.length,
-      eligibleEnvelopes: items.filter((item) => verified.get(item.envelopeId)?.evidenceEligible === true).length,
-      requirements: requirements.filter((item) => item.sourceId === sourceId).map((item) => ({
+  const groups = new Map<string, {
+    envelopes: number;
+    eligibleEnvelopes: number;
+    requirements: (typeof requirements)[number][];
+  }>();
+  function sourceBucket(sourceId: string) {
+    let group = groups.get(sourceId);
+    if (!group) {
+      group = { envelopes: 0, eligibleEnvelopes: 0, requirements: [] };
+      groups.set(sourceId, group);
+    }
+    return group;
+  }
+  for (const item of requirements) sourceBucket(item.sourceId).requirements.push(item);
+  for (const item of envelopes) {
+    const group = sourceBucket(item.sourceId);
+    group.envelopes++;
+    if (verified.get(item.envelopeId)?.evidenceEligible === true) group.eligibleEnvelopes++;
+  }
+  const sources = [...groups.keys()].sort().map((sourceId) => {
+    const group = groups.get(sourceId)!;
+    return { sourceId, envelopes: group.envelopes, eligibleEnvelopes: group.eligibleEnvelopes,
+      requirements: group.requirements.map((item) => ({
         requirementId: item.requirementId, eventClass: item.eventClass,
         status: coverage.get(item.requirementId)?.status ?? "unknown",
         matchedEnvelopes: coverage.get(item.requirementId)?.matchedEnvelopes ?? 0,

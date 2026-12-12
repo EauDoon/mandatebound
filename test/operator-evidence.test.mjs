@@ -108,6 +108,27 @@ test("source rollup retains missing declared sources and never counts invalid en
   assert.equal((await cli("sources", missing)).code, 3);
 });
 
+test("source rollup groups multiple requirements and keeps undeclared evidence in source order", async () => {
+  const value = input();
+  const { contractDigest: _ignored, ...contract } = value.casePack.coverageContract;
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract,
+    requirements: contract.requirements.map(item => ({ ...item, sourceId: alpha.sourceId })).reverse(),
+  });
+  const changed = repack(value, { coverageContract, protocolEvidence: [beta, alpha] });
+  const result = await cli("sources", { ...changed, anchors: {
+    ...changed.anchors, coverageContractDigest: coverageContract.contractDigest,
+  } });
+  assert.equal(result.code, 3);
+  const rows = result.body.result.sources;
+  assert.deepEqual(rows.map(row => [row.sourceId, row.envelopes, row.eligibleEnvelopes]), [
+    ["source.alpha", 1, 1], ["source.beta", 1, 0],
+  ]);
+  assert.deepEqual(rows[0].requirements.map(item => [item.requirementId, item.status, item.matchedEnvelopes]),
+    [["requirement.alpha", "satisfied", 1], ["requirement.beta", "missing", 0]]);
+  assert.deepEqual(rows[1].requirements, []);
+});
+
 test("capture timeline orders instants, preserves ties, and flags future captures", async () => {
   const value = input();
   assert.equal(typeof sdk.createCaseCaptureTimeline, "function");
