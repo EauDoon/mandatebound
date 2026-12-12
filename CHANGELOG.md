@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Checkpoint reports group inclusion references in a single pass, preserving envelope order for each checkpoint and for the separate list of missing references.
+
 - The operator sources report groups requirements and counts envelopes in one pass through each list. Declared sources without evidence and undeclared sources still appear in sorted order.
 
 - Collection plans group evidence descriptors in one pass and preserve each reference’s consumers and status.
