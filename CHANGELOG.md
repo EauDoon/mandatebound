@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Operator finding comparisons include both assessment times so reviewers can identify expirations on unchanged cases.
+
 - The operator findings report reuses each finding's grouping key for ties and sorts cases once across all groups.
 
 - The operator bottlenecks report orders cases once for all source and event groups, avoiding repeated serialization of case and requirement IDs.
