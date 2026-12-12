@@ -70,6 +70,25 @@ test("operator input errors identify the original batch array and zero-based cas
   assert.equal(JSON.parse(invalid.output).result.valid, false);
 });
 
+test("operator reports both source positions of a duplicate id within the same array", async () => {
+  const input = jsonInvocation();
+  const cases = ["zeta", "alpha", "beta"].map(id => ({ id, ...input }));
+  for (const [side, first] of [["before", 0], ["after", 1], ["cases", 0]]) {
+    const data = side === "cases" ? { cases } : { before: cases, after: cases };
+    const command = ["operator", side === "cases" ? "queue" : "batch-diff"];
+    const clean = await cli(command, data);
+    assert.equal(clean.code, 0);
+    const rows = [...cases, { ...cases[first] }];
+    const invalid = await cli(command, { ...data, [side]: rows });
+    assert.equal(invalid.code, 3);
+    const { error } = JSON.parse(invalid.output);
+    assert.equal(error.code, "ALB_OPERATOR_INPUT");
+    assert.equal(error.message, side + "[3]: duplicate id first used at " + side + "[" + first + "].");
+    rows.pop();
+    assert.deepEqual(await cli(command, { ...data, [side]: rows }), clean);
+  }
+});
+
 // operatorFixture() mints a fresh case on every call, so a tampered revision
 // is derived from the same invocation it is compared with.
 function tamperedInvocation(source) {

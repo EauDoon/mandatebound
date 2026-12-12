@@ -10,6 +10,7 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- The operator CLI points to both original positions when a case ID repeats within one batch.
 - Operator batch input errors identify the array and original position of a malformed entry.
 - Batch comparisons show the assessment time and available pack digest for added and removed cases.
 
