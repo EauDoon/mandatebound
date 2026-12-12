@@ -161,9 +161,15 @@ export function compareCaseAssessments(before: CaseAssessmentInput, after: CaseA
 /** Internal projection of reports already verified for these inputs. */
 export function compareAssessmentReports(left: MandateBoundCaseReport, before: CasePackVerificationAnchors,
   right: MandateBoundCaseReport, after: CasePackVerificationAnchors) {
-  const comparable = left.casePackId !== undefined && left.casePackId === right.casePackId
-    && before.coveragePolicyDigest === after.coveragePolicyDigest
-    && before.coverageContractDigest === after.coverageContractDigest;
+  const reasons: string[] = [];
+  if (left.casePackId === undefined) reasons.push("Before case identifier unavailable.");
+  if (right.casePackId === undefined) reasons.push("After case identifier unavailable.");
+  if (left.casePackId !== undefined && right.casePackId !== undefined && left.casePackId !== right.casePackId) {
+    reasons.push("Case identifiers differ.");
+  }
+  if (before.coveragePolicyDigest !== after.coveragePolicyDigest) reasons.push("Coverage policy digests differ.");
+  if (before.coverageContractDigest !== after.coverageContractDigest) reasons.push("Coverage contract digests differ.");
+  const comparable = reasons.length === 0;
   const changes = comparable ? Object.keys(left.status).flatMap((key) => {
     const area = key as keyof typeof left.status;
     const previous = left.status[area];
@@ -181,6 +187,6 @@ export function compareAssessmentReports(left: MandateBoundCaseReport, before: C
       ...(right.casePackDigest === undefined ? {} : { casePackDigest: right.casePackDigest }) },
     changes,
     hasRegression: comparable && ((left.valid && !right.valid) || changes.some((item) => item.regression)),
-    reason: comparable ? "Same case identifier and coverage anchors." : "Case identifier or coverage anchors differ or are unavailable.",
+    reason: comparable ? "Same case identifier and coverage anchors." : reasons.join(" "),
   };
 }
