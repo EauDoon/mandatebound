@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Cross-case dossiers no longer flag supplied references as extra when the case inventory is unavailable.
+
 - Anchor and batch comparisons now check sorted evidence metadata directly, avoiding two temporary JSON strings for every retained case.
 
 - The operator CLI skips two JSON conversions per paired row when comparing coverage and envelope reports.
