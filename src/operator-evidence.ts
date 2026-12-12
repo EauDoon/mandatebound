@@ -112,11 +112,16 @@ export function inspectCaseCheckpoints(input: CaseAssessmentInput) {
     firstSequence: item.firstSequence, lastSequence: item.lastSequence, eventCount: item.eventCount,
     declaredGaps: item.declaredGaps.map((gap) => ({ ...gap })).sort((a, b) => a.fromSequence - b.fromSequence),
     proofCount: item.proofs.length, previousCheckpointDigest: item.previousCheckpointDigest ?? null,
-    inclusions: inclusions.filter((inclusion) => inclusion.checkpointId === item.checkpointId),
+    inclusions: [] as typeof inclusions,
   })).sort((a, b) => a.checkpointId < b.checkpointId ? -1 : 1);
-  const ids = new Set(checkpoints.map((item) => item.checkpointId));
+  const byId = new Map(checkpoints.map((item) => [item.checkpointId, item.inclusions]));
+  const missingCheckpointReferences: typeof inclusions = [];
+  // The envelope order above applies to both matched and missing references.
+  inclusions.forEach((item) => {
+    (byId.get(item.checkpointId) ?? missingCheckpointReferences).push(item);
+  });
   return { format: "MandateBoundCheckpointInventory/v1" as const, ...boundary, checkpoints,
-    missingCheckpointReferences: inclusions.filter((item) => !ids.has(item.checkpointId)),
+    missingCheckpointReferences,
     note: "Proof counts and supplied inclusion references do not establish authenticated inclusion or global completeness." };
 }
 
