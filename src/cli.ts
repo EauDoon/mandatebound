@@ -411,16 +411,23 @@ function decodeDispositionSource(value: unknown) {
     invocation: decodeCasePackInvocation(source.invocation), participant: source.participant };
 }
 
-function decodeNamedCases(value: unknown) {
+function decodeNamedCases(value: unknown, side: "cases" | "before" | "after") {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) {
-    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch requires between 1 and 100 named cases.");
+    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, `${side}: Batch requires between 1 and 100 named cases.`);
   }
-  return value.map((entry: unknown) => {
-    const item = asObject(entry);
-    if (!hasExactKeys(item, ["id", "casePack", "anchors"]) || typeof item["id"] !== "string") {
-      throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch cases require id, casePack, and anchors.");
+  return value.map((entry: unknown, index) => {
+    try {
+      const item = asObject(entry);
+      if (!hasExactKeys(item, ["id", "casePack", "anchors"]) || typeof item["id"] !== "string") {
+        throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch cases require id, casePack, and anchors.");
+      }
+      return { id: item["id"], ...decodeCasePackInvocation({ casePack: item["casePack"], anchors: item["anchors"] }) };
+    } catch (error) {
+      if (!(error instanceof CliError) || error.code !== "ALB_CLI_INPUT") throw error;
+      throw new CliError(error.code, error.exitCode, `${side}[${index}]: ${error.message}`, {
+        cause: error, ...diagnosticFields(error),
+      });
     }
-    return { id: item["id"], ...decodeCasePackInvocation({ casePack: item["casePack"], anchors: item["anchors"] }) };
   });
 }
 
@@ -1373,7 +1380,10 @@ export async function runCli(
           if (!hasExactKeys(input, ["before", "after"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch comparison requires before and after case arrays.");
           }
-          const result = compareCaseBatches(decodeNamedCases(input["before"]), decodeNamedCases(input["after"]));
+          const result = compareCaseBatches(
+            decodeNamedCases(input["before"], "before"),
+            decodeNamedCases(input["after"], "after"),
+          );
           writeJson(stdout, { ok: !result.needsReview, result });
           return !result.comparable ? CLI_EXIT.INVALID : result.hasRegression || result.hasContextDrift ? CLI_EXIT.CONFLICT
             : !result.valid ? CLI_EXIT.INVALID : CLI_EXIT.SUCCESS;
@@ -1382,7 +1392,7 @@ export async function runCli(
           if (!hasExactKeys(input, ["cases"])) {
             throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Batch requires cases.");
           }
-          const cases = decodeNamedCases(input["cases"]);
+          const cases = decodeNamedCases(input["cases"], "cases");
           if (invocation.action === "queue") {
             const queue = createCaseReviewQueue(cases);
             if (format === "csv") stdout.write(renderCaseReviewQueueCsv(queue));

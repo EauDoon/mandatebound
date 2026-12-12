@@ -10,6 +10,7 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Operator batch input errors identify the array and original position of a malformed entry.
 - Batch comparisons show the assessment time and available pack digest for added and removed cases.
 
 - Cross-case dossiers no longer flag supplied references as extra when the case inventory is unavailable.
