@@ -154,6 +154,7 @@ export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAsse
     return [{ code: identity.code, path: identity.path, beforeCount: previous?.count ?? 0, afterCount: next?.count ?? 0 }];
   }) : [];
   return { format: "MandateBoundFindingComparison/v1" as const, comparable,
+    beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     legalEffect: "not-determined" as const, beforeValid: left.valid, afterValid: right.valid,
     changes, hasRegression: changes.some((item) => item.afterCount > item.beforeCount),
     note: "New occurrences require review; disappearing findings do not establish source truth or closure." };
