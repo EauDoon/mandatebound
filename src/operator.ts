@@ -20,6 +20,10 @@ export interface NamedCaseAssessment extends CaseAssessmentInput {
 
 export const MAX_ASSESSMENT_CASES = 100;
 
+export function isCaseAssessmentId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+}
+
 /** Input order is preserved and each case retains its own independently supplied anchors. */
 export function assessCases(inputs: readonly NamedCaseAssessment[]) {
   if (!Array.isArray(inputs) || inputs.length === 0 || inputs.length > MAX_ASSESSMENT_CASES) {
@@ -27,8 +31,7 @@ export function assessCases(inputs: readonly NamedCaseAssessment[]) {
   }
   const ids = new Set<string>();
   for (const input of inputs) {
-    if (input === null || typeof input !== "object" || typeof input.id !== "string"
-      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(input.id) || ids.has(input.id)
+    if (input === null || typeof input !== "object" || !isCaseAssessmentId(input.id) || ids.has(input.id)
       || !Object.hasOwn(input, "casePack") || !Object.hasOwn(input, "anchors")
       || Object.keys(input).some((key) => !["id", "casePack", "anchors"].includes(key))) {
       throw new OperatorInputError("Each case requires a unique ASCII id, casePack, and anchors.");

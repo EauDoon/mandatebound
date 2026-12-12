@@ -10,6 +10,7 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- When a batch ID has an invalid format, the operator CLI identifies the original row and explains the accepted characters and length.
 - The operator CLI points to both original positions when a case ID repeats within one batch.
 - Operator batch input errors identify the array and original position of a malformed entry.
 - Batch comparisons show the assessment time and available pack digest for added and removed cases.

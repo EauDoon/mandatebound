@@ -62,7 +62,7 @@ import {
   createCaseReport, renderCaseReportHtml, renderCaseReportMarkdown,
   renderCaseCoverageCsv, renderCaseFindingsCsv, renderCaseEnvelopesCsv,
 } from "./report.js";
-import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
+import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, isCaseAssessmentId, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
 import { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice } from "./register-choice.js";
 import { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknowledgment } from "./evidence-change-review.js";
@@ -431,6 +431,11 @@ function decodeNamedCases(value: unknown, side: "cases" | "before" | "after") {
   });
   const positions = new Map<string, number>();
   for (const [index, item] of cases.entries()) {
+    if (!isCaseAssessmentId(item.id)) {
+      throw new CliError("ALB_OPERATOR_INPUT", CLI_EXIT.INVALID,
+        `${side}[${index}]: id requires 1 to 128 ASCII characters. Start with a letter or digit. `
+        + "Use letters, digits, period, underscore, colon or hyphen for the rest.");
+    }
     const first = positions.get(item.id);
     if (first !== undefined) {
       throw new CliError("ALB_OPERATOR_INPUT", CLI_EXIT.INVALID,
