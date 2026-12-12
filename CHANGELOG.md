@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Anchor and batch comparisons now check sorted evidence metadata directly, avoiding two temporary JSON strings for every retained case.
+
 - The operator CLI skips two JSON conversions per paired row when comparing coverage and envelope reports.
 
 - Operator finding comparisons include both assessment times so reviewers can identify expirations on unchanged cases.
