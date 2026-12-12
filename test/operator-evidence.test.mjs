@@ -185,6 +185,19 @@ test("checkpoint inventory exposes declared gaps and dangling inclusion referenc
   assert.equal(report.checkpoints[0].declaredGaps[0].reasonCode, "capture.missed");
   assert.equal(report.checkpoints[0].proofCount, 0);
   assert.equal(report.checkpoints[0].inclusions[0].envelopeId, "envelope.alpha");
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const shared = repack(changed, { protocolEvidence: [
+    envelope(beta, { checkpointInclusion: { ...inclusion, sequence: 2, leafIndex: 2 } }),
+    envelope(alpha, { checkpointInclusion: inclusion }),
+  ] });
+  const grouped = sdk.inspectCaseCheckpoints(shared);
+  assert.deepEqual(grouped.checkpoints[0].inclusions.map(item => item.envelopeId),
+    [alpha.envelopeId, beta.envelopeId]);
+  assert.deepEqual(grouped.missingCheckpointReferences, []);
+  const absent = sdk.inspectCaseCheckpoints(repack(shared, { sourceCheckpoints: [] }));
+  assert.deepEqual(absent.missingCheckpointReferences, grouped.checkpoints[0].inclusions);
+  const empty = repack(changed, { protocolEvidence: value.casePack.protocolEvidence });
+  assert.deepEqual(sdk.inspectCaseCheckpoints(empty).checkpoints[0].inclusions, []);
   const dangling = repack(changed, { sourceCheckpoints: [] });
   assert.equal(sdk.inspectCaseCheckpoints(dangling).missingCheckpointReferences[0].checkpointId, "checkpoint.one");
   assert.equal(report.globalCompleteness, "not-established");
