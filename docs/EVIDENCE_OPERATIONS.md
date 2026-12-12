@@ -110,6 +110,11 @@ coverage pins, external-trust pin and supplied raw-evidence hashes. IDs are labe
 not proof of identity. Use `coverage-diff`, `envelope-diff` and `finding-diff` for
 requirement-level detail beyond aggregate assurance.
 
+If the CLI cannot read a named case or its anchors, the input error points
+to the original array and zero-based index. For example, `after[1]` means
+the second entry in `after` before sorting. Single-batch commands use
+`cases[1]` for the same position. Correct the indicated entry and retry.
+
 An added case includes its `after` snapshot and a removed case its `before`
 snapshot. Each `snapshot` gives the assessment time (`assessedAt`) and the
 `casePackDigest`, which is null if the pack could not be inspected. The

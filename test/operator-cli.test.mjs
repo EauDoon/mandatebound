@@ -44,6 +44,32 @@ test("operator CLI runs triage, checklist, batches and comparisons through stric
   assert.equal((await cli(["operator", "triage"], bad)).code, 3);
 });
 
+test("operator input errors identify the original batch array and zero-based case position", async () => {
+  const input = jsonInvocation();
+  const cases = ["z", "a"].map(id => ({ id, ...input }));
+  const missingDate = { ...input.anchors };
+  delete missingDate.asOf;
+  for (const [side, index] of [["before", 0], ["after", 1], ["cases", 1]]) {
+    const data = side === "cases" ? { cases } : { before: cases, after: cases };
+    const command = ["operator", side === "cases" ? "batch" : "batch-diff"];
+    const corrected = await cli(command, data);
+    assert.equal(corrected.code, 0);
+    const rows = cases.map((row, i) => i === index ? { ...row, anchors: missingDate } : row);
+    const bad = await cli(command, { ...data, [side]: rows });
+    assert.equal(bad.code, 3);
+    const { error } = JSON.parse(bad.output);
+    assert.equal(error.code, "ALB_CLI_INPUT");
+    assert.equal(error.message, side + "[" + index + "]: CasePack anchors are invalid.");
+    rows[index].anchors = input.anchors;
+    assert.deepEqual(await cli(command, { ...data, [side]: rows }), corrected);
+  }
+  const malformed = await cli(["operator", "queue"], { cases: [cases[0], null] });
+  assert.match(JSON.parse(malformed.output).error.message, /^cases\[1\]: Input has an invalid shape/);
+  const invalid = await cli(["operator", "batch"], { cases: [{ ...cases[0], casePack: null }] });
+  assert.equal(invalid.code, 3);
+  assert.equal(JSON.parse(invalid.output).result.valid, false);
+});
+
 // operatorFixture() mints a fresh case on every call, so a tampered revision
 // is derived from the same invocation it is compared with.
 function tamperedInvocation(source) {
