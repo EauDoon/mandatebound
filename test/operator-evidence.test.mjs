@@ -363,6 +363,32 @@ test("discovery and checkpoint-key windows expose expiry without promoting trust
   assert.equal(report.legalEffect, "not-determined");
 });
 
+test("window order preserves tied IDs and separates expiry from a subsecond remainder", async () => {
+  const value = input();
+  const publicJwk = generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" });
+  const keys = [1, 0, 1, -1].map((offset, index) => ({
+    keyId: "key." + index, sourceId: "source.alpha", publicJwk, purposes: ["source_checkpoint"],
+    validFrom: "2026-07-22T00:00:00.000Z",
+    validUntil: new Date(Date.parse(value.anchors.asOf) + offset).toISOString(),
+  }));
+  const snapshot = sdk.sealExternalTrustSnapshot({ format: "MandateBoundExternalTrustSnapshot/v1",
+    snapshotId: "snapshot.windows", issuedAt: "2026-07-22T00:00:00.000Z", expiresAt: "2026-07-25T00:00:00.000Z",
+    trustEffect: "discovery_only", nativeTrustPromotion: "forbidden", discoveryMaterials: [], keys });
+  const changed = repack(value, { externalTrustSnapshot: snapshot });
+  const anchors = { ...changed.anchors, externalTrustSnapshotDigest: snapshot.snapshotDigest };
+  const { code, body } = await cli("windows", { ...changed, anchors });
+  assert.equal(code, 0);
+  const rows = body.result.windows.filter(item => item.kind === "checkpoint_key");
+  assert.deepEqual(rows.map(item => [item.id, item.state, item.remainingSeconds]), [
+    ["key.3", "expired", 0], ["key.1", "expired", 0], ["key.0", "within_window", 0], ["key.2", "within_window", 0],
+  ]);
+  const invalid = await cli("windows", { ...changed, anchors: { ...anchors, asOf: "unknown" } });
+  assert.equal(invalid.code, 3);
+  const unknown = invalid.body.result.windows;
+  assert.deepEqual(unknown.map(item => item.id), body.result.windows.map(item => item.id));
+  assert.ok(unknown.every(item => item.state === "unknown" && item.remainingSeconds === null));
+});
+
 test("batch row ordering cannot collide through punctuation inside caller IDs", () => {
   const value = input();
   const withRequirement = (id, requirementId) => {
