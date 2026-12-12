@@ -75,7 +75,11 @@ export function createCaseCaptureTimeline(input: CaseAssessmentInput) {
     capturedAt: item.capturedAt, afterAssessment: assessmentMillis === null ? null : Date.parse(item.capturedAt) > assessmentMillis,
     evidenceEligible: verified.get(item.envelopeId)?.evidenceEligible === true,
     integrityStatus: verified.get(item.envelopeId)?.integrityStatus ?? "unknown",
-  })).sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.envelopeId < b.envelopeId ? -1 : 1));
+  })).sort((a, b) => {
+    // Validated captures use fixed-width UTC timestamps with milliseconds.
+    if (a.capturedAt !== b.capturedAt) return a.capturedAt < b.capturedAt ? -1 : 1;
+    return a.envelopeId < b.envelopeId ? -1 : a.envelopeId > b.envelopeId ? 1 : 0;
+  });
   return { format: "MandateBoundCaptureTimeline/v1" as const, ...boundary, events,
     findings: report.findings.map(({ code, path }) => ({ code, path })),
     note: "Times are supplied capture metadata; ordering does not establish causation or actual event time." };
