@@ -94,6 +94,9 @@ counts under the same case and coverage anchors. Repeated findings remain counte
 new occurrences set the review-regression flag and exit 5. Disappearing findings
 are not proof of closure or truth. The result excludes evidence bodies and finding
 message text. Noncomparable cases exit 3 and never claim findings were resolved.
+Compare `beforeAssessedAt` and `afterAssessedAt` when interpreting an expiry.
+An unchanged case can gain findings when the later assessment reaches the
+end of a coverage or delegation window.
 
 `operator anchor-diff` compares assessment time, coverage pins, external trust
 pin and supplied raw-evidence digest/length metadata. Raw bodies never appear.
