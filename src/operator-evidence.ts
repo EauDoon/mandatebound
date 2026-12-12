@@ -1,6 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { compareAnchorMetadata, inventoryFromReport, rawSnapshots } from "./operator-review.js";
+import { collectionRequests, compareAnchorMetadata, inventoryFromReport, rawSnapshots } from "./operator-review.js";
 import { createCaseReport } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -19,25 +19,9 @@ function evidenceContext(input: CaseAssessmentInput) {
 
 /** Group requests by reference ID without retrieving or exposing evidence bodies or locations. */
 export function planCaseCollection(input: CaseAssessmentInput) {
-  const supplied = new Map(rawSnapshots(input.anchors).map((item) => [item.referenceId, item]));
+  const supplied = rawSnapshots(input.anchors);
   const { pack, boundary } = evidenceContext(input);
-  const descriptors = [
-    ...(pack?.protocolEvidence ?? []).map((item) => ({ kind: "protocol", id: item.envelopeId, ...item.rawEvidence })),
-    ...(pack?.externalTrustSnapshot?.discoveryMaterials ?? []).map((item) => ({ kind: "discovery", id: item.materialId, ...item.rawEvidence })),
-    ...(pack?.delegationContext.evidenceReferences ?? []).map((item, index) => ({ kind: "delegation", id: String(index), byteLength: null, ...item })),
-  ];
-  const requests = [...new Set(descriptors.map((item) => item.reference.referenceId))].sort().map((referenceId) => {
-    const records = descriptors.filter((item) => item.reference.referenceId === referenceId);
-    const digests = [...new Set(records.map((item) => item.digest))].sort();
-    const byteLengths = [...new Set(records.flatMap((item) => item.byteLength === null ? [] : [item.byteLength]))].sort((a, b) => a - b);
-    const actual = supplied.get(referenceId);
-    const status = digests.length !== 1 || byteLengths.length > 1 ? "conflicting" as const
-      : actual === undefined ? "missing" as const
-      : actual.digest !== digests[0] || (byteLengths.length === 1 && actual.byteLength !== byteLengths[0]) ? "mismatched" as const
-      : "supplied" as const;
-    return { referenceId, expectedDigests: digests, expectedByteLengths: byteLengths, status,
-      consumers: records.map(({ kind, id }) => ({ kind, id })).sort((a, b) => `${a.kind}:${a.id}` < `${b.kind}:${b.id}` ? -1 : 1) };
-  });
+  const requests = collectionRequests(pack, supplied);
   return { format: "MandateBoundCollectionPlan/v1" as const, ...boundary, requests,
     needsCollection: requests.some((item) => item.status !== "supplied"),
     note: "Collection metadata is not a retrieval instruction or proof of provenance. Conflicting descriptors require review." };
