@@ -65,6 +65,34 @@ test("collection plan requests missing bytes once and rejects conflicting descri
   assert.equal(sdk.planCaseCollection(discovered).requests[0].consumers.some((item) => item.kind === "discovery"), true);
 });
 
+test("collection groups shared references once and orders consumers independently of envelope order", async () => {
+  const value = input();
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const items = Array.from({ length: 32 }, (_, i) => ({
+    materialId: "item." + i, mediaType: "application/json", rawEvidence: alpha.rawEvidence,
+  }));
+  function collect(protocolEvidence, discoveryMaterials) {
+    const snapshot = sdk.sealExternalTrustSnapshot({ format: "MandateBoundExternalTrustSnapshot/v1",
+      snapshotId: "snapshot.shared", issuedAt: value.anchors.asOf, expiresAt: "2027-07-23T00:00:00.000Z",
+      trustEffect: "discovery_only", nativeTrustPromotion: "forbidden", keys: [], discoveryMaterials });
+    const packed = repack(value, { protocolEvidence, externalTrustSnapshot: snapshot });
+    return cli("collect", { ...packed, anchors: { ...packed.anchors, externalTrustSnapshotDigest: snapshot.snapshotDigest } });
+  }
+  const forward = await collect([alpha, beta], items);
+  const reverse = await collect([beta, alpha], [...items].reverse());
+  assert.equal(forward.code, 0);
+  assert.equal(reverse.code, 0);
+  const requests = forward.body.result.requests;
+  assert.deepEqual(requests, reverse.body.result.requests);
+  assert.deepEqual(requests.map(item => item.referenceId), ["raw.alpha", "raw.beta"]);
+  assert.deepEqual(requests[0].consumers, [
+    ...items.map(item => item.materialId).sort().map(id => ({ kind: "discovery", id })),
+    { kind: "protocol", id: alpha.envelopeId },
+  ]);
+  assert.deepEqual(requests[1].consumers, [{ kind: "protocol", id: beta.envelopeId }]);
+  assert.ok(requests.every(item => item.status === "supplied"));
+});
+
 test("source rollup retains missing declared sources and never counts invalid envelopes as eligible", async () => {
   const value = input();
   assert.equal(typeof sdk.summarizeCaseSources, "function");
