@@ -175,7 +175,13 @@ test("content reuse groups repeated bytes across distinct references without cla
   assert.equal(report.groups[0].records.length, 2);
   assert.equal(report.groups[0].allSuppliedMatch, false);
   assert.equal(report.sourceTruth, "unknown");
-  assert.equal((await cli("reuse", reused)).body.result.groups.length, 1);
+  assert.deepEqual((await cli("reuse", reused)).body.result, report);
+  const absent = { ...reused, anchors: { ...reused.anchors, rawEvidence: [] } };
+  const missing = await cli("reuse", absent);
+  assert.equal(missing.code, 3);
+  assert.equal(missing.body.result.valid, false);
+  assert.equal(missing.body.result.casePackDigest, report.casePackDigest);
+  assert.ok(missing.body.result.groups[0].records.every(item => !item.supplied && !item.matches));
   assert.equal((await cli("reuse", value)).code, 0);
   assert.deepEqual(sdk.findCaseContentReuse({ ...value, casePack: null }).groups, []);
 });

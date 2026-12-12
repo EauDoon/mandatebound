@@ -1,6 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { compareAnchorMetadata, inventoryCaseEvidence, rawSnapshots } from "./operator-review.js";
+import { compareAnchorMetadata, inventoryFromReport, rawSnapshots } from "./operator-review.js";
 import { createCaseReport } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -145,8 +145,8 @@ export function inspectCaseValidityWindows(input: CaseAssessmentInput) {
 
 /** Repeated declared content is visible even when supplied bytes fail verification. */
 export function findCaseContentReuse(input: CaseAssessmentInput) {
-  const inventory = inventoryCaseEvidence(input);
-  const { boundary } = evidenceContext(input);
+  const { report, boundary } = evidenceContext(input);
+  const inventory = inventoryFromReport(input, report);
   const byDigest = new Map<string, typeof inventory.records>();
   for (const record of inventory.records) {
     const group = byDigest.get(record.expectedDigest) ?? [];

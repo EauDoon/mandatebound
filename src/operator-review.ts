@@ -45,7 +45,7 @@ export function inventoryCaseEvidence(input: CaseAssessmentInput) {
   return inventoryFromReport(input, createCaseReport(input.casePack, input.anchors));
 }
 
-function inventoryFromReport(input: CaseAssessmentInput, report: MandateBoundCaseReport) {
+export function inventoryFromReport(input: CaseAssessmentInput, report: MandateBoundCaseReport) {
   const supplied = rawSnapshots(input.anchors);
   const byId = new Map(supplied.map((item) => [item.referenceId, item]));
   // The verifier exposes a digest only after the entire CasePack shape is accepted.
