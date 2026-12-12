@@ -381,6 +381,27 @@ test("batch revision comparison retains additions, removals, invalid cases and a
   assert.equal((await cli("batch-diff", { before, after, extra: true })).code, 3);
 });
 
+test("added and removed cases identify the single snapshot available for review", async () => {
+  const original = input();
+  const updated = repack(original, { createdAt: "2026-07-22T23:59:59.000Z" });
+  const retained = { id: "both", ...original };
+  const removed = { id: "earlier", ...original };
+  const added = { id: "later", ...updated, anchors: { ...updated.anchors, asOf: "2026-07-24T00:00:00.000Z" } };
+  const before = [retained, removed], after = [added, retained];
+  const { body, code } = await cli("batch-diff", { before, after });
+  assert.equal(code, 5);
+  assert.deepEqual(body.result, sdk.compareCaseBatches(before, after));
+  const [both, earlier, later] = body.result.cases;
+  assert.equal(both.snapshot, undefined);
+  for (const [row, source] of [[earlier, removed], [later, added]]) {
+    assert.equal(row.assessment, null);
+    assert.deepEqual(row.snapshot, { assessedAt: source.anchors.asOf, casePackDigest: source.casePack.casePackDigest });
+  }
+  const invalid = await cli("batch-diff", { before: [retained], after: [retained, { ...added, casePack: null }] });
+  assert.equal(invalid.code, 3);
+  assert.deepEqual(invalid.body.result.cases[1].snapshot, { assessedAt: added.anchors.asOf, casePackDigest: null });
+});
+
 test("batch comparisons retain each case's own evidence context when pack bytes are shared", async () => {
   const ready = input();
   const missing = { ...ready, anchors: { ...ready.anchors, rawEvidence: [] } };

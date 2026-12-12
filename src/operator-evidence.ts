@@ -258,10 +258,13 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
     const assessment = previous && next
       ? compareAssessmentReports(previous.report, previous.anchors, next.report, next.anchors) : null;
     const contextChanges = previous && next ? compareAnchorMetadata(previous.anchors, next.anchors).changes : [];
+    // Retained cases already carry both snapshots in their comparison.
+    const single = previous && next ? undefined : (previous ?? next)?.report;
     return { id, change: previous === undefined ? "added" : next === undefined ? "removed" : "retained",
       beforeValid: previous?.report.valid ?? null,
       afterValid: next?.report.valid ?? null,
       comparable: assessment?.comparable ?? null, regression: next === undefined || assessment?.hasRegression === true,
+      ...(single ? { snapshot: { assessedAt: single.assessedAt, casePackDigest: single.casePackDigest ?? null } } : {}),
       contextChanges, assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
