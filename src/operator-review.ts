@@ -272,11 +272,13 @@ export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
     addToGroup(cohorts, contextDigest, input.id);
     snapshots.push({ caseId: input.id, packDigest: inventory.casePackDigest, anchorContextDigest: contextDigest, valid: report.valid });
     if (!report.valid) invalid.push(input.id);
-    if (!inventory.casePackDigest) unavailable.push(input.id);
-    else {
-      addToGroup(packs, inventory.casePackDigest, input.id);
-      if (report.casePackId !== undefined) addToGroup(logicalCases, report.casePackId, { caseId: input.id, packDigest: inventory.casePackDigest });
+    if (!inventory.casePackDigest) {
+      // Supplied rows still count toward the input limit, but there is no inventory to compare them with.
+      unavailable.push(input.id);
+      continue;
     }
+    addToGroup(packs, inventory.casePackDigest, input.id);
+    if (report.casePackId !== undefined) addToGroup(logicalCases, report.casePackId, { caseId: input.id, packDigest: inventory.casePackDigest });
     for (const row of inventory.records) {
       const occurrence = { caseId: input.id, envelopeId: row.envelopeId, referenceId: row.referenceId, expectedDigest: row.expectedDigest };
       addToGroup(byContent, row.expectedDigest, occurrence);

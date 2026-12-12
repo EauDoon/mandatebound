@@ -21,7 +21,7 @@ test("missing, mismatched, extra, and uninspectable cases remain distinct", () =
     named("mismatch",{...anchors,rawEvidence:[{referenceId:"raw.alpha",bytes:new Uint8Array([0])},anchors.rawEvidence[1],
       {referenceId:"raw.extra",bytes:new Uint8Array([1])}]}), named("invalid",anchors,null)]);
   assert.equal(result.missing.length,2); assert.equal(result.mismatched.length,1);
-  assert.ok(result.extra.some(row => row.caseId === "mismatch" && row.referenceId === "raw.extra"));
+  assert.deepEqual(result.extra,[{caseId:"mismatch",referenceId:"raw.extra"}]);
   assert.deepEqual(result.inventoryUnavailable,["invalid"]); assert.ok(result.invalidCases.includes("invalid"));
   assert.ok(result.needsReview); assert.ok(!result.valid);
 });
