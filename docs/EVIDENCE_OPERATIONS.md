@@ -99,6 +99,14 @@ sort by affected-case count, then occurrences, then identity. Cases with no find
 remain listed. No diagnostic message or evidence body is copied into this view.
 Frequency is a review aid, not severity, proof of a shared cause, or case closure.
 
+## Comparing anchor context
+
+`operator anchor-diff` reports `beforeValid` and `afterValid` for the two
+assessments. If the supplied anchors match but a case pack is missing,
+`changed` is still false. Check the two validity flags to see which input
+needs attention. Two valid assessments can refer to different cases, so
+also check `sameCase`.
+
 ## Batch revision review
 
 `operator batch-diff` (`compareCaseBatches(before, after)`) accepts exact
