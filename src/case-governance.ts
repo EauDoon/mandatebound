@@ -1,8 +1,9 @@
 import { canonicalBytes, isSha256Digest, sha256Digest } from "./canonical.js";
 import { isIdentifier, isTimestamp } from "./casepack/primitives.js";
-import { planCaseCollection } from "./operator-evidence.js";
-import { createAssessmentReceipt } from "./operator-review.js";
-import { triageCase, type CaseAssessmentInput } from "./operator.js";
+import type { MandateBoundCasePack } from "./casepack.js";
+import { collectionRequests, receiptFromReport } from "./operator-review.js";
+import { triageReport, type CaseAssessmentInput } from "./operator.js";
+import { createCaseReport } from "./report.js";
 
 const FORMAT = "MandateBoundGovernanceCase/v1";
 const MAX_EVENTS = 512;
@@ -38,14 +39,15 @@ function digest(value: unknown) {
   return value;
 }
 function assessmentBasis(input: CaseAssessmentInput) {
-  const triage = triageCase(input);
-  check(triage.casePackId && triage.casePackDigest && isTimestamp(triage.assessedAt),
+  const report = createCaseReport(input.casePack, input.anchors);
+  check(report.casePackId && report.casePackDigest && isTimestamp(report.assessedAt),
     "Case intake needs an identifiable CasePack and a canonical assessment time.");
-  const receipt = createAssessmentReceipt(input);
-  return { caseId: triage.casePackId, assessedAt: triage.assessedAt, pack: triage.casePackDigest,
+  const { receipt, snapshots } = receiptFromReport(input, report);
+  const requests = collectionRequests(input.casePack as MandateBoundCasePack, snapshots);
+  return { caseId: report.casePackId, assessedAt: report.assessedAt, pack: report.casePackDigest,
     receipt: receipt.receiptDigest, policy: input.anchors.coveragePolicyDigest, contract: input.anchors.coverageContractDigest,
-    valid: triage.valid, gaps: triage.items.map(item => item.area + "." + item.status),
-    references: planCaseCollection(input).requests.map(item => ({ id: item.referenceId, status: item.status,
+    valid: report.valid, gaps: triageReport(report).map(item => item.area + "." + item.status),
+    references: requests.map(item => ({ id: item.referenceId, status: item.status,
       descriptor: sha256Digest([item.expectedDigests, item.expectedByteLengths]) })) };
 }
 type Basis = ReturnType<typeof assessmentBasis>;

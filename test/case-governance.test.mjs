@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { createAssessmentReceipt, planCaseCollection, triageCase } from "../dist/index.js";
 import { actOnGovernanceCase, handoffGovernanceCase, openGovernanceCase, refreshGovernanceCase, sha256Digest } from "../dist/index.js";
 import { operatorFixture } from "./fixtures/operator-fixture.mjs";
 
@@ -27,6 +28,22 @@ function wire(input) {
   return { ...input, anchors: { ...input.anchors, rawEvidence: input.anchors.rawEvidence.map(({referenceId, bytes}) =>
     ({ referenceId, bytesBase64: Buffer.from(bytes).toString("base64") })) } };
 }
+
+test("intake and refresh bind the same receipt, gaps and descriptors as independent assessments", () => {
+  const { full, missing } = inputs();
+  const original = openGovernanceCase(missing, actor, at);
+  const refreshed = refreshGovernanceCase(original, original.head, full, actor, at, why);
+  for (const [file, input] of [[original, missing], [refreshed, full]]) {
+    const { basis } = inspect(file, input);
+    assert.equal(basis.receipt, createAssessmentReceipt(input).receiptDigest);
+    assert.deepEqual(basis.gaps, triageCase(input).items.map(item => item.area + "." + item.status));
+    assert.deepEqual(basis.references, planCaseCollection(input).requests.map(item => ({
+      id: item.referenceId, status: item.status, descriptor: sha256Digest([item.expectedDigests, item.expectedByteLengths]),
+    })));
+  }
+  assert.notEqual(original.head, refreshed.head);
+  assert.throws(() => handoffGovernanceCase(refreshed, original.head, full));
+});
 
 test("verified intake, real CLI request, recovery, independent review and reopening", () => {
   const { missing, full } = inputs();

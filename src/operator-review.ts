@@ -40,6 +40,28 @@ function anchorContext(anchors: CasePackVerificationAnchors) {
     externalTrustSnapshotDigest: anchors.externalTrustSnapshotDigest ?? null, rawEvidence: rawSnapshots(anchors) };
 }
 
+/** Project the descriptors in an assessed pack against the same supplied evidence. */
+export function collectionRequests(pack: MandateBoundCasePack | undefined, snapshots: ReturnType<typeof rawSnapshots>) {
+  const supplied = new Map(snapshots.map((item) => [item.referenceId, item]));
+  const descriptors = [
+    ...(pack?.protocolEvidence ?? []).map((item) => ({ kind: "protocol", id: item.envelopeId, ...item.rawEvidence })),
+    ...(pack?.externalTrustSnapshot?.discoveryMaterials ?? []).map((item) => ({ kind: "discovery", id: item.materialId, ...item.rawEvidence })),
+    ...(pack?.delegationContext.evidenceReferences ?? []).map((item, index) => ({ kind: "delegation", id: String(index), byteLength: null, ...item })),
+  ];
+  return [...new Set(descriptors.map((item) => item.reference.referenceId))].sort().map((referenceId) => {
+    const records = descriptors.filter((item) => item.reference.referenceId === referenceId);
+    const digests = [...new Set(records.map((item) => item.digest))].sort();
+    const byteLengths = [...new Set(records.flatMap((item) => item.byteLength === null ? [] : [item.byteLength]))].sort((a, b) => a - b);
+    const actual = supplied.get(referenceId);
+    const status = digests.length !== 1 || byteLengths.length > 1 ? "conflicting" as const
+      : actual === undefined ? "missing" as const
+      : actual.digest !== digests[0] || (byteLengths.length === 1 && actual.byteLength !== byteLengths[0]) ? "mismatched" as const
+      : "supplied" as const;
+    return { referenceId, expectedDigests: digests, expectedByteLengths: byteLengths, status,
+      consumers: records.map(({ kind, id }) => ({ kind, id })).sort((a, b) => `${a.kind}:${a.id}` < `${b.kind}:${b.id}` ? -1 : 1) };
+  });
+}
+
 /** Metadata inventory only; referenced evidence is never retrieved. */
 export function inventoryCaseEvidence(input: CaseAssessmentInput) {
   return inventoryFromReport(input, createCaseReport(input.casePack, input.anchors));
@@ -157,16 +179,20 @@ export function compareAnchorMetadata(before: CasePackVerificationAnchors, after
 
 /** Preserve reproducible assessment metadata without including evidence bodies. */
 export function createAssessmentReceipt(input: CaseAssessmentInput) {
-  const report = createCaseReport(input.casePack, input.anchors);
+  return receiptFromReport(input, createCaseReport(input.casePack, input.anchors)).receipt;
+}
+
+export function receiptFromReport(input: CaseAssessmentInput, report: MandateBoundCaseReport) {
+  const context = anchorContext(input.anchors);
   const material = {
     format: "MandateBoundAssessmentReceipt/v1" as const,
     releaseVersion: RELEASE_VERSION, engineVersion: ENGINE_VERSION, protocolVersion: PROTOCOL_VERSION,
     caseInputDigest: sha256Bytes(canonicalBytes(input.casePack, CASEPACK_CANONICAL_LIMITS)),
-    anchorDigest: sha256Digest(anchorContext(input.anchors)), reportDigest: sha256Digest(report),
+    anchorDigest: sha256Digest(context), reportDigest: sha256Digest(report),
     valid: report.valid, legalEffect: "not-determined" as const,
     sourceTruth: "unknown" as const, globalCompleteness: "not-established" as const,
   };
-  return { ...material, receiptDigest: sha256Digest(material) };
+  return { receipt: { ...material, receiptDigest: sha256Digest(material) }, snapshots: context.rawEvidence };
 }
 
 /** The expected digest must come from a record retained independently of this receipt. */
