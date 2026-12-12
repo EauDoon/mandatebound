@@ -48,8 +48,9 @@ export function collectionRequests(pack: MandateBoundCasePack | undefined, snaps
     ...(pack?.externalTrustSnapshot?.discoveryMaterials ?? []).map((item) => ({ kind: "discovery", id: item.materialId, ...item.rawEvidence })),
     ...(pack?.delegationContext.evidenceReferences ?? []).map((item, index) => ({ kind: "delegation", id: String(index), byteLength: null, ...item })),
   ];
-  return [...new Set(descriptors.map((item) => item.reference.referenceId))].sort().map((referenceId) => {
-    const records = descriptors.filter((item) => item.reference.referenceId === referenceId);
+  const groups = new Map<string, typeof descriptors>();
+  for (const item of descriptors) addToGroup(groups, item.reference.referenceId, item);
+  return ordered(groups).map(([referenceId, records]) => {
     const digests = [...new Set(records.map((item) => item.digest))].sort();
     const byteLengths = [...new Set(records.flatMap((item) => item.byteLength === null ? [] : [item.byteLength]))].sort((a, b) => a - b);
     const actual = supplied.get(referenceId);
