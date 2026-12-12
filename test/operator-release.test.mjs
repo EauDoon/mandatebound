@@ -118,6 +118,31 @@ test("finding comparison tracks new occurrences without claiming invalid inputs 
   assert.equal((await cli(["operator", "finding-diff"], { before: input, after: wrong })).code, 5);
 });
 
+test("finding comparisons explain new expirations on the same pack at the assessment boundary", async () => {
+  const input = invocation();
+  const expiry = input.casePack.coverageContract.validUntil;
+  const prior = new Date(Date.parse(expiry) - 1).toISOString();
+  const at = asOf => ({ ...input, anchors: { ...input.anchors, asOf } });
+  for (const [start, end, exit] of [[prior, expiry, 5], [expiry, prior, 0], [prior, prior, 0]]) {
+    const diff = await cli(["operator", "finding-diff"], { before: at(start), after: at(end) });
+    assert.equal(diff.code, exit);
+    const report = diff.json().result;
+    assert.equal(report.beforeAssessedAt, start);
+    assert.equal(report.afterAssessedAt, end);
+    assert.equal(report.hasRegression, exit === 5);
+    assert.deepEqual(report.changes.map(item => item.code),
+      start === end ? [] : ["MBCP_COVERAGE_EXPIRED", "MBCP_DELEGATION_EXPIRED"]);
+  }
+  const unrelated = await cli(["operator", "finding-diff"], {
+    before: at(prior), after: { ...at(expiry), casePack: null },
+  });
+  assert.equal(unrelated.code, 3);
+  const report = unrelated.json().result;
+  assert.equal(report.comparable, false);
+  assert.deepEqual([report.beforeAssessedAt, report.afterAssessedAt], [prior, expiry]);
+  assert.deepEqual(report.changes, []);
+});
+
 test("envelope comparison preserves removed and newly ineligible evidence", async () => {
   const fixture = operatorFixture();
   const before = { casePack: fixture.pack, anchors: fixture.anchors };
