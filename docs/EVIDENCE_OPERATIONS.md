@@ -113,7 +113,10 @@ requirement-level detail beyond aggregate assurance.
 If the CLI cannot read a named case or its anchors, the input error points
 to the original array and zero-based index. For example, `after[1]` means
 the second entry in `after` before sorting. Single-batch commands use
-`cases[1]` for the same position. Correct the indicated entry and retry.
+`cases[1]` for the same position. A repeated ID identifies both entries in that
+array. For example, `after[2]: duplicate id first used at after[0].`
+points to the third and first entries. Reusing an ID across `before`
+and `after` is how the comparison matches cases.
 
 An added case includes its `after` snapshot and a removed case its `before`
 snapshot. Each `snapshot` gives the assessment time (`assessedAt`) and the
