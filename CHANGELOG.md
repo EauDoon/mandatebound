@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- The operator sources report groups requirements and counts envelopes in one pass through each list. Declared sources without evidence and undeclared sources still appear in sorted order.
+
 - Collection plans group evidence descriptors in one pass and preserve each reference’s consumers and status.
 
 - Case intake, refresh and handoff now assess an invocation once and reuse its evidence inventory for the receipt and collection requests. Each new invocation still verifies its own evidence.
