@@ -102,6 +102,26 @@ test("anchor comparison exposes changed review context without raw bytes", async
   assert.equal((await cli(["operator", "anchor-diff"], { before: input, after: { ...input, anchors: { ...input.anchors, asOf: later.anchors.asOf } } })).code, 5);
 });
 
+test("anchor and batch diffs preserve changes to supplied references regardless of order", async () => {
+  const base = invocation();
+  const extra = { referenceId: "raw.extra", bytesBase64: "YWJj" };
+  const withRows = (...rows) => ({ ...base, anchors: { ...base.anchors, rawEvidence: [...base.anchors.rawEvidence, ...rows] } });
+  const before = withRows(extra);
+  const reversed = { ...before, anchors: { ...before.anchors, rawEvidence: [...before.anchors.rawEvidence].reverse() } };
+  for (const after of [reversed, base, withRows({ ...extra, referenceId: "raw.other" }),
+    withRows({ ...extra, bytesBase64: "ZGVm" })]) {
+    const expected = after === reversed ? [] : ["rawEvidence"];
+    const anchor = await cli(["operator", "anchor-diff"], { before, after });
+    const batch = await cli(["operator", "batch-diff"], {
+      before: [{ id: "kept", ...before }], after: [{ id: "kept", ...after }],
+    });
+    assert.equal(anchor.code, expected.length ? 5 : 0);
+    assert.equal(batch.code, anchor.code);
+    assert.deepEqual(anchor.json().result.changes, expected);
+    assert.deepEqual(batch.json().result.cases[0].contextChanges, expected);
+  }
+});
+
 test("finding comparison tracks new occurrences without claiming invalid inputs are resolved", async () => {
   const fixture = operatorFixture();
   const before = { casePack: fixture.pack, anchors: fixture.anchors };

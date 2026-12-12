@@ -181,7 +181,15 @@ export function compareCaseAnchorContext(before: CaseAssessmentInput, after: Cas
 export function compareAnchorMetadata(before: CasePackVerificationAnchors, after: CasePackVerificationAnchors) {
   const old = anchorContext(before);
   const current = anchorContext(after);
-  const changes = (Object.keys(old) as (keyof typeof old)[]).filter((key) => JSON.stringify(old[key]) !== JSON.stringify(current[key]));
+  const changes = (Object.keys(old) as (keyof typeof old)[]).filter((key) => {
+    if (key !== "rawEvidence") return old[key] !== current[key];
+    // rawSnapshots orders both lists by unique reference ID.
+    return old.rawEvidence.length !== current.rawEvidence.length || old.rawEvidence.some((row, index) => {
+      const next = current.rawEvidence[index];
+      return next === undefined || row.referenceId !== next.referenceId
+        || row.byteLength !== next.byteLength || row.digest !== next.digest;
+    });
+  });
   return { old, current, changes };
 }
 
