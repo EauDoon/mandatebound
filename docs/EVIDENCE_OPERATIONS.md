@@ -118,6 +118,11 @@ array. For example, `after[2]: duplicate id first used at after[0].`
 points to the third and first entries. Reusing an ID across `before`
 and `after` is how the comparison matches cases.
 
+A case ID must start with an ASCII letter or digit. The remaining
+characters can also include periods, underscores, colons and hyphens.
+The limit is 128 characters in total. The CLI identifies the row of
+an invalid ID without printing its value.
+
 An added case includes its `after` snapshot and a removed case its `before`
 snapshot. Each `snapshot` gives the assessment time (`assessedAt`) and the
 `casePackDigest`, which is null if the pack could not be inspected. The

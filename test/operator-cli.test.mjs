@@ -70,6 +70,28 @@ test("operator input errors identify the original batch array and zero-based cas
   assert.equal(JSON.parse(invalid.output).result.valid, false);
 });
 
+test("operator locates malformed string IDs and accepts both length limits", async () => {
+  const input = jsonInvocation();
+  const cases = ["7", "West.desk:_-" + "x".repeat(116)].map(id => ({ id, ...input }));
+  for (const [side, index, id] of [["before", 0, "-West"], ["after", 1, "West desk"],
+    ["cases", 0, ""], ["cases", 1, "x".repeat(129)]]) {
+    const command = ["operator", side === "cases" ? "batch" : "batch-diff"];
+    const data = side === "cases" ? { cases } : { before: cases, after: cases };
+    const clean = await cli(command, data);
+    assert.equal(clean.code, 0);
+    const rows = cases.map((row, i) => i === index ? { ...row, id } : row);
+    const invalid = await cli(command, { ...data, [side]: rows });
+    assert.equal(invalid.code, 3);
+    const { error } = JSON.parse(invalid.output);
+    assert.equal(error.code, "ALB_OPERATOR_INPUT");
+    assert.ok(error.message.startsWith(side + "[" + index + "]:"));
+    assert.match(error.message, /1 to 128 ASCII characters/);
+    if (id) assert.ok(!error.message.includes(id));
+    rows[index].id = cases[index].id;
+    assert.deepEqual(await cli(command, { ...data, [side]: rows }), clean);
+  }
+});
+
 test("operator reports both source positions of a duplicate id within the same array", async () => {
   const input = jsonInvocation();
   const cases = ["zeta", "alpha", "beta"].map(id => ({ id, ...input }));
