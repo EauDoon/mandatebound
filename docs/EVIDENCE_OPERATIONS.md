@@ -123,6 +123,13 @@ characters can also include periods, underscores, colons and hyphens.
 The limit is 128 characters in total. The CLI identifies the row of
 an invalid ID without printing its value.
 
+A retained label can refer to two different underlying cases. When
+`comparable` is false, read `assessment.reason` for that row. It identifies
+a missing case identifier on either side, differing case identifiers, or
+differences in the coverage policy or contract digests. The same reasons
+appear in `operator compare`. The text is for operators. Use the
+`comparable` flag for automation.
+
 An added case includes its `after` snapshot and a removed case its `before`
 snapshot. Each `snapshot` gives the assessment time (`assessedAt`) and the
 `casePackDigest`, which is null if the pack could not be inspected. The
