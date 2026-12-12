@@ -141,14 +141,19 @@ export function inspectCaseValidityWindows(input: CaseAssessmentInput) {
       ...snapshot.keys.map((key) => ({ kind: "checkpoint_key", id: key.keyId, from: key.validFrom, until: key.validUntil })),
     ]),
   ];
-  const windows = declared.map((item) => ({ ...item,
-    state: assessmentMillis === null ? "unknown" : assessmentMillis < Date.parse(item.from) ? "not_yet_valid"
-      : assessmentMillis >= Date.parse(item.until) ? "expired" : "within_window",
-    // Whole seconds, rounded down: a fraction is not protocol JSON (the strict
-    // reader and the canonical form accept safe integers only), and rounding
-    // up would overstate the remaining validity.
-    remainingSeconds: assessmentMillis === null ? null : Math.max(0, Math.floor((Date.parse(item.until) - assessmentMillis) / 1_000)),
-  })).sort((a, b) => Date.parse(a.until) - Date.parse(b.until) || (`${a.kind}:${a.id}` < `${b.kind}:${b.id}` ? -1 : 1));
+  const windows = declared.map((item) => {
+    if (assessmentMillis === null) return { ...item, state: "unknown", remainingSeconds: null };
+    const end = Date.parse(item.until);
+    const state = assessmentMillis < Date.parse(item.from) ? "not_yet_valid"
+      : assessmentMillis >= end ? "expired" : "within_window";
+    // Round down to whole seconds so the report never overstates remaining validity.
+    return { ...item, state, remainingSeconds: Math.max(0, Math.floor((end - assessmentMillis) / 1_000)) };
+  }).sort((a, b) => {
+    // Validated timestamps are fixed-width UTC strings with milliseconds.
+    if (a.until !== b.until) return a.until < b.until ? -1 : 1;
+    const left = `${a.kind}:${a.id}`, right = `${b.kind}:${b.id}`;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
   return { format: "MandateBoundValidityWindows/v1" as const, ...boundary, windows,
     findings: report.findings.map(({ code, path }) => ({ code, path })),
     note: "Windows include their start and exclude their end. Membership grants no legal authority or trust promotion." };
