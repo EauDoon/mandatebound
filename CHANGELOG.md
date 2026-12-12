@@ -10,6 +10,7 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Anchor comparisons report each assessment’s validity separately, including when the anchor values match.
 - Coverage, envelope and finding comparisons now explain why a pair cannot be compared. Comparable pairs keep their existing output.
 - Single and batch comparisons explain which case identifier or coverage digest prevents a comparison.
 - When a batch ID has an invalid format, the operator CLI identifies the original row and explains the accepted characters and length.
