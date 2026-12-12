@@ -5,7 +5,7 @@ import { runCli } from "../dist/cli.js";
 import { buildScenario } from "../dist/simulator.js";
 import { operatorFixture } from "./fixtures/operator-fixture.mjs";
 import { inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "../dist/operator-review.js";
-import { createMandateBoundCasePack } from "../dist/casepack.js";
+import { createMandateBoundCasePack, sealProtocolEvidenceEnvelope } from "../dist/casepack.js";
 import { createCaseReviewQueue, renderCaseReviewQueueCsv } from "../dist/operator.js";
 
 function invocation(fixture = operatorFixture()) {
@@ -161,6 +161,40 @@ function removedEnvelope(fixture) {
   const { casePackDigest: ignored, ...material } = fixture.pack;
   return { ...fixture, pack: createMandateBoundCasePack({ ...material, protocolEvidence: material.protocolEvidence.slice(1) }) };
 }
+
+test("coverage diff retains count changes when the requirement stays satisfied", async () => {
+  const fixture = operatorFixture();
+  const { envelopeDigest, ...alpha } = fixture.alpha;
+  const extra = sealProtocolEvidenceEnvelope({ ...alpha, envelopeId: "envelope.extra",
+    rawEvidence: { ...alpha.rawEvidence, reference: { ...alpha.rawEvidence.reference, referenceId: "raw.extra" } } });
+  const { casePackDigest, ...material } = fixture.pack;
+  const before = invocation(fixture);
+  const after = invocation({ pack: createMandateBoundCasePack({ ...material, protocolEvidence: [extra, ...material.protocolEvidence] }),
+    anchors: { ...fixture.anchors, rawEvidence: [...fixture.anchors.rawEvidence,
+      { referenceId: "raw.extra", bytes: fixture.anchors.rawEvidence[0].bytes }] } });
+  const diff = await cli(["operator", "coverage-diff"], { before, after });
+  assert.equal(diff.code, 0);
+  const row = { requirementId: "requirement.alpha", status: "satisfied" };
+  assert.deepEqual(diff.json().result.changes, [{ requirementId: row.requirementId,
+    before: { ...row, matchedEnvelopes: 1 }, after: { ...row, matchedEnvelopes: 2 }, regression: false }]);
+});
+
+test("envelope diff shows an upstream change even if both assessments have expired", async () => {
+  const fixture = operatorFixture();
+  const { envelopeDigest, ...alpha } = fixture.alpha;
+  const { casePackDigest, ...material } = fixture.pack;
+  const before = invocation(fixture);
+  before.anchors.asOf = fixture.coverageContract.validUntil;
+  const after = { ...before, casePack: createMandateBoundCasePack({ ...material,
+    protocolEvidence: [fixture.beta, sealProtocolEvidenceEnvelope({ ...alpha, upstreamValid: false })] }) };
+  const diff = await cli(["operator", "envelope-diff"], { before, after });
+  assert.equal(diff.code, 3);
+  const { changes, hasRegression } = diff.json().result;
+  assert.equal(hasRegression, false);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].before.upstreamValid, true);
+  assert.deepEqual(changes[0].after, { ...changes[0].before, upstreamValid: false });
+});
 
 test("coverage comparison locates lost requirements under unchanged coverage pins", async () => {
   const fixture = operatorFixture();

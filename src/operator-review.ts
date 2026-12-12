@@ -108,7 +108,8 @@ export function compareCaseCoverage(before: CaseAssessmentInput, after: CaseAsse
   const changes = comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
-    return JSON.stringify(previous) === JSON.stringify(next) ? [] : [{ requirementId: id, before: previous, after: next,
+    const unchanged = previous?.status === next?.status && previous?.matchedEnvelopes === next?.matchedEnvelopes;
+    return unchanged ? [] : [{ requirementId: id, before: previous, after: next,
       regression: previous?.status === "satisfied" && next?.status !== "satisfied" }];
   }) : [];
   return { format: "MandateBoundCoverageComparison/v1" as const, comparable,
@@ -124,7 +125,12 @@ export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAss
   const changes = comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
-    return JSON.stringify(previous) === JSON.stringify(next) ? [] : [{ envelopeId: id, before: previous, after: next,
+    const unchanged = previous?.integrityStatus === next?.integrityStatus
+      && previous?.coverageStatus === next?.coverageStatus
+      && previous?.sourceTruthStatus === next?.sourceTruthStatus
+      && previous?.upstreamValid === next?.upstreamValid
+      && previous?.evidenceEligible === next?.evidenceEligible;
+    return unchanged ? [] : [{ envelopeId: id, before: previous, after: next,
       regression: (previous?.evidenceEligible === true && next?.evidenceEligible !== true)
         || (previous?.integrityStatus === "satisfied" && next?.integrityStatus !== "satisfied") }];
   }) : [];

@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- The operator CLI skips two JSON conversions per paired row when comparing coverage and envelope reports.
+
 - Operator finding comparisons include both assessment times so reviewers can identify expirations on unchanged cases.
 
 - The operator findings report reuses each finding's grouping key for ties and sorts cases once across all groups.
