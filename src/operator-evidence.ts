@@ -181,7 +181,10 @@ export function findCaseContentReuse(input: CaseAssessmentInput) {
 export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessment[]) {
   const batch = assessCases(inputs);
   const byId = new Map(inputs.map((item) => [item.id, item]));
-  const rows = batch.cases.flatMap(({ id, report }) => {
+  // Each assessed contract has at most one requirement per source and
+  // event class. Visiting unique case IDs in order also orders every group.
+  const ordered = [...batch.cases].sort((a, b) => a.id < b.id ? -1 : 1);
+  const rows = ordered.flatMap(({ id, report }) => {
     if (report.casePackDigest === undefined) return [];
     const pack = byId.get(id)?.casePack as MandateBoundCasePack;
     const status = new Map(report.coverage.map((item) => [item.requirementId, item]));
@@ -193,7 +196,7 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
         minEnvelopes: item.minEnvelopes, coverageContractDigest: pack.coverageContract.contractDigest,
       }];
     });
-  }).sort((a, b) => JSON.stringify([a.caseId, a.requirementId]) < JSON.stringify([b.caseId, b.requirementId]) ? -1 : 1);
+  });
   const grouped = new Map<string, typeof rows>();
   for (const row of rows) {
     const key = JSON.stringify([row.sourceId, row.eventClass]);
@@ -203,13 +206,13 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
   }
   const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => ({
     sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
-    caseIds: [...new Set(requirements.map((item) => item.caseId))].sort(), requirements,
+    caseIds: requirements.map((item) => item.caseId), requirements,
   }));
   return { format: "MandateBoundCollectionBottlenecks/v1" as const, valid: batch.valid,
     legalEffect: "not-determined" as const, globalCompleteness: "not-established" as const,
-    bottlenecks, unassessableCaseIds: batch.cases.filter(({ report }) => report.casePackDigest === undefined).map(({ id }) => id).sort(),
-    cases: batch.cases.map(({ id, report }) => ({ id, valid: report.valid, casePackDigest: report.casePackDigest ?? null,
-      assessedAt: report.assessedAt })).sort((a, b) => a.id < b.id ? -1 : 1),
+    bottlenecks, unassessableCaseIds: ordered.filter(({ report }) => report.casePackDigest === undefined).map(({ id }) => id),
+    cases: ordered.map(({ id, report }) => ({ id, valid: report.valid, casePackDigest: report.casePackDigest ?? null,
+      assessedAt: report.assessedAt })),
     note: "Groups coordinate collection only. Each requirement keeps its case and coverage contract; source IDs are caller-scoped." };
 }
 
