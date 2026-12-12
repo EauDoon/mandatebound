@@ -170,6 +170,7 @@ export function compareCaseAnchorContext(before: CaseAssessmentInput, after: Cas
   const { old, current, changes } = compareAnchorMetadata(before.anchors, after.anchors);
   return { format: "MandateBoundAnchorComparison/v1" as const,
     sameCase: left.casePackId !== undefined && left.casePackId === right.casePackId,
+    beforeValid: left.valid, afterValid: right.valid,
     valid: left.valid && right.valid, legalEffect: "not-determined" as const,
     changed: changes.length > 0, changes, before: old, after: current,
     note: "Context changes require review. Supplied anchors are not authenticated by this comparison." };

@@ -352,6 +352,30 @@ test("batch findings break frequency ties by identity and order case counts with
   assert.deepEqual(reverse.body.result, report);
 });
 
+test("anchor comparisons identify the invalid side even when supplied anchors match", async () => {
+  const value = input();
+  const missing = { ...value, casePack: null };
+  const other = repack(value, { casePackId: "casepack.case-002" });
+  for (const [before, after, beforeValid, afterValid, sameCase] of [
+    [value, value, true, true, true],
+    [value, missing, true, false, false],
+    [missing, value, false, true, false],
+    [missing, missing, false, false, false],
+    [value, other, true, true, false],
+  ]) {
+    const response = await cli("anchor-diff", { before, after });
+    assert.equal(response.code, sameCase ? 0 : 3);
+    const report = response.body.result;
+    assert.equal(report.beforeValid, beforeValid);
+    assert.equal(report.afterValid, afterValid);
+    assert.equal(report.valid, beforeValid && afterValid);
+    assert.equal(report.sameCase, sameCase);
+    assert.equal(report.changed, false);
+    assert.deepEqual(report.changes, []);
+    assert.deepEqual(report.before, report.after);
+  }
+});
+
 test("single and batch comparisons explain which inputs prevent comparison", async () => {
   const value = input();
   const other = repack(value, { casePackId: "casepack.case-002" });
