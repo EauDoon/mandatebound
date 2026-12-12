@@ -148,6 +148,24 @@ test("capture timeline orders instants, preserves ties, and flags future capture
   assert.equal((await cli("timeline", changed)).code, 3);
 });
 
+test("timeline orders adjacent milliseconds across midnight and breaks ties by envelope ID", async () => {
+  const value = input();
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const midnight = "2026-07-23T00:00:00.000Z";
+  for (const [instant, expected] of [
+    ["2026-07-22T23:59:59.999Z", [["envelope.beta", false], ["envelope.alpha", false]]],
+    [midnight, [["envelope.alpha", false], ["envelope.beta", false]]],
+    ["2026-07-23T00:00:00.001Z", [["envelope.alpha", false], ["envelope.beta", true]]],
+  ]) {
+    const first = envelope(alpha, { capturedAt: midnight });
+    const second = envelope(beta, { capturedAt: instant });
+    for (const protocolEvidence of [[first, second], [second, first]]) {
+      const { body } = await cli("timeline", repack(value, { protocolEvidence }));
+      assert.deepEqual(body.result.events.map(({ envelopeId, afterAssessment }) => [envelopeId, afterAssessment]), expected);
+    }
+  }
+});
+
 test("mapping lineage locates native artifacts, broken digests and unreferenced entries", async () => {
   const value = input();
   assert.equal(typeof sdk.traceCaseMappings, "function");

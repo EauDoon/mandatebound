@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Capture timelines sort validated UTC timestamps directly, avoiding repeated date parsing while preserving millisecond order and the envelope ID tie-break.
+
 - Checkpoint reports group inclusion references in a single pass, preserving envelope order for each checkpoint and for the separate list of missing references.
 
 - The operator sources report groups requirements and counts envelopes in one pass through each list. Declared sources without evidence and undeclared sources still appear in sorted order.
