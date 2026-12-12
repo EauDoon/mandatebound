@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- The operator bottlenecks report orders cases once for all source and event groups, avoiding repeated serialization of case and requirement IDs.
+
 - Validity window reports reuse each expiry time and sort the original UTC timestamps directly. The report still distinguishes expiry from a positive fraction of a second remaining.
 
 - Capture timelines sort validated UTC timestamps directly, avoiding repeated date parsing while preserving millisecond order and the envelope ID tie-break.
