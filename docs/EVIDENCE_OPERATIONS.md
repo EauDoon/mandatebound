@@ -127,7 +127,10 @@ A retained label can refer to two different underlying cases. When
 `comparable` is false, read `assessment.reason` for that row. It identifies
 a missing case identifier on either side, differing case identifiers, or
 differences in the coverage policy or contract digests. The same reasons
-appear in `operator compare`. The text is for operators. Use the
+appear in `operator compare`. When a pair cannot be compared,
+`coverage-diff`, `envelope-diff` and `finding-diff` include a top-level
+`reason` in their result. A comparable pair omits this field in these
+three detail reports. The text is for operators. Use the
 `comparable` flag for automation.
 
 An added case includes its `after` snapshot and a removed case its `before`
