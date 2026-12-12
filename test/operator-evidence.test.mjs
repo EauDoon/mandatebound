@@ -352,6 +352,39 @@ test("batch findings break frequency ties by identity and order case counts with
   assert.deepEqual(reverse.body.result, report);
 });
 
+test("single and batch comparisons explain which inputs prevent comparison", async () => {
+  const value = input();
+  const other = repack(value, { casePackId: "casepack.case-002" });
+  const missing = { ...value, casePack: null };
+  const pinned = (changes) => ({ ...value, anchors: { ...value.anchors, ...changes } });
+  const policy = { coveragePolicyDigest: "sha256:" + "a".repeat(64) };
+  const contract = { coverageContractDigest: "sha256:" + "b".repeat(64) };
+  for (const [before, after, reason] of [
+    [value, other, "Case identifiers differ."],
+    [missing, value, "Before case identifier unavailable."],
+    [value, missing, "After case identifier unavailable."],
+    [missing, missing, "Before case identifier unavailable. After case identifier unavailable."],
+    [value, pinned(policy), "Coverage policy digests differ."],
+    [value, pinned(contract), "Coverage contract digests differ."],
+    [value, pinned({ ...policy, ...contract }), "Coverage policy digests differ. Coverage contract digests differ."],
+  ]) {
+    const single = await cli("compare", { before, after });
+    const batch = await cli("batch-diff", { before: [{ id: "desk", ...before }], after: [{ id: "desk", ...after }] });
+    assert.equal(single.code, 3);
+    assert.equal(batch.code, 3);
+    const result = single.body.result;
+    assert.equal(result.reason, reason);
+    assert.equal(result.comparable, false);
+    assert.equal(result.hasRegression, false);
+    assert.deepEqual(result.changes, []);
+    assert.deepEqual(batch.body.result.cases[0].assessment, result);
+  }
+  const later = repack(value, { createdAt: "2026-07-23T00:01:00.000Z" });
+  const compatible = sdk.compareCaseAssessments(value, later);
+  assert.equal(compatible.comparable, true);
+  assert.equal(compatible.reason, "Same case identifier and coverage anchors.");
+});
+
 test("batch revision comparison retains additions, removals, invalid cases and anchor drift", async () => {
   const value = input();
   assert.equal(typeof sdk.compareCaseBatches, "function");
