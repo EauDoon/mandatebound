@@ -283,6 +283,32 @@ test("batch bottlenecks group unmet source requirements and preserve unassessabl
   assert.equal((await cli("bottlenecks", { cases: [{ id: "ready", ...value }] })).code, 0);
 });
 
+test("bottleneck rows follow case order across selectors and preserve caller order", async () => {
+  const value = input();
+  const { contractDigest: _ignored, ...contract } = value.casePack.coverageContract;
+  const requirements = ["source.z", "source.a", "source.a"].map((sourceId, index) => ({
+    ...contract.requirements[0], requirementId: "task." + index, sourceId, eventClass: index === 2 ? "b" : "a",
+  }));
+  const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract, requirements });
+  const missing = repack(value, { coverageContract });
+  const ids = ["case:2", "case", "case.1", "case:10"];
+  const cases = ids.map(id => ({ id, ...missing,
+    anchors: { ...value.anchors, coverageContractDigest: coverageContract.contractDigest } }));
+  const report = sdk.findBatchCollectionBottlenecks(cases);
+  const expected = ["case", "case.1", "case:10", "case:2"];
+  assert.deepEqual(cases.map(item => item.id), ids);
+  assert.deepEqual(report.cases.map(item => item.id), expected);
+  assert.deepEqual(report.bottlenecks.map(item => [item.sourceId, item.eventClass]),
+    [["source.a", "a"], ["source.a", "b"], ["source.z", "a"]]);
+  for (const group of report.bottlenecks) {
+    assert.deepEqual(group.caseIds, expected);
+    assert.deepEqual(group.requirements.map(item => item.caseId), expected);
+  }
+  const reverse = await cli("bottlenecks", { cases: [...cases].reverse() });
+  assert.equal(reverse.code, 3);
+  assert.deepEqual(reverse.body.result, report);
+});
+
 test("batch findings aggregate bounded identities and retain cases without findings", async () => {
   const value = input();
   assert.equal(typeof sdk.summarizeBatchFindings, "function");
