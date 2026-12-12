@@ -327,6 +327,31 @@ test("batch findings aggregate bounded identities and retain cases without findi
   assert.deepEqual((await cli("findings", { cases: [{ id: "ready", ...value }] })).body.result.findings, []);
 });
 
+test("batch findings break frequency ties by identity and order case counts without changing the input", async () => {
+  const value = input();
+  const ids = ["case:2", "case", "case.1", "case:10"];
+  const cases = ids.map((id, index) => {
+    const item = structuredClone(value);
+    const requirements = item.casePack.coverageContract.requirements;
+    requirements.push({ ...requirements[0], sourceId: "source.extra", requirementId: "task.extra" });
+    delete requirements[2].windowStart;
+    delete requirements[index % 2].windowStart;
+    return { id, ...item };
+  });
+  const report = sdk.summarizeBatchFindings(cases);
+  assert.deepEqual(cases.map(item => item.id), ids);
+  const ordered = ["case", "case.1", "case:10", "case:2"];
+  assert.deepEqual(report.cases.map(item => item.id), ordered);
+  const group = (index, members) => ({
+    code: "MBCP_COVERAGE_INVALID", path: "$.coverageContract.requirements[" + index + "]",
+    caseCount: members.length, occurrences: members.length, cases: members.map(id => ({ id, count: 1 })),
+  });
+  assert.deepEqual(report.findings, [group(2, ordered), group(0, ["case.1", "case:2"]), group(1, ["case", "case:10"])]);
+  const reverse = await cli("findings", { cases: [...cases].reverse() });
+  assert.equal(reverse.code, 3);
+  assert.deepEqual(reverse.body.result, report);
+});
+
 test("batch revision comparison retains additions, removals, invalid cases and anchor drift", async () => {
   const value = input();
   assert.equal(typeof sdk.compareCaseBatches, "function");
