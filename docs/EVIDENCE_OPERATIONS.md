@@ -110,6 +110,12 @@ coverage pins, external-trust pin and supplied raw-evidence hashes. IDs are labe
 not proof of identity. Use `coverage-diff`, `envelope-diff` and `finding-diff` for
 requirement-level detail beyond aggregate assurance.
 
+An added case includes its `after` snapshot and a removed case its `before`
+snapshot. Each `snapshot` gives the assessment time (`assessedAt`) and the
+`casePackDigest`, which is null if the pack could not be inspected. The
+`assessment` comparison stays null for these rows. Retained rows continue
+to report both versions under `assessment.before` and `assessment.after`.
+
 Exit 0 means the current batch is valid, all retained cases are comparable, and no
 regression or context drift was detected. Exit 3 means invalid or incomparable input;
 exit 5 flags removals, aggregate regressions or context drift (including invalid

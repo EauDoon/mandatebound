@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Batch comparisons show the assessment time and available pack digest for added and removed cases.
+
 - Cross-case dossiers no longer flag supplied references as extra when the case inventory is unavailable.
 
 - Anchor and batch comparisons now check sorted evidence metadata directly, avoiding two temporary JSON strings for every retained case.
