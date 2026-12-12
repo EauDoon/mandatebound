@@ -415,7 +415,7 @@ function decodeNamedCases(value: unknown, side: "cases" | "before" | "after") {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) {
     throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, `${side}: Batch requires between 1 and 100 named cases.`);
   }
-  return value.map((entry: unknown, index) => {
+  const cases = value.map((entry: unknown, index) => {
     try {
       const item = asObject(entry);
       if (!hasExactKeys(item, ["id", "casePack", "anchors"]) || typeof item["id"] !== "string") {
@@ -429,6 +429,16 @@ function decodeNamedCases(value: unknown, side: "cases" | "before" | "after") {
       });
     }
   });
+  const positions = new Map<string, number>();
+  for (const [index, item] of cases.entries()) {
+    const first = positions.get(item.id);
+    if (first !== undefined) {
+      throw new CliError("ALB_OPERATOR_INPUT", CLI_EXIT.INVALID,
+        `${side}[${index}]: duplicate id first used at ${side}[${first}].`);
+    }
+    positions.set(item.id, index);
+  }
+  return cases;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
