@@ -91,6 +91,15 @@ structurally rejected packs also appear under `unassessableCaseIds`. Source name
 are caller-scoped labels, not authenticated cross-case identities. Grouping work
 does not combine policies or establish evidence completeness.
 
+Each JSON group includes `commonCapture`. Its `window` spans the latest
+start through the earliest end, including both endpoints. A single instant
+can qualify. A null window means there is no shared time. `mediaTypes`
+lists formats accepted by every requirement. If either constraint has
+no overlap, `requiresSeparateSearches` is true. Otherwise the common
+filters can narrow a search. Check every case separately for identity,
+counts and the remaining criteria. Matching filters alone cannot show
+that one record satisfies several cases.
+
 Use `mandatebound operator bottlenecks --input queue.json --format csv` for
 a collection worksheet. Each unmet requirement retains its own capture
 window and accepted media types, even when two cases name the same source.
