@@ -451,6 +451,30 @@ test("batch revision comparison retains additions, removals, invalid cases and a
   assert.equal((await cli("batch-diff", { before, after, extra: true })).code, 3);
 });
 
+test("batch comparisons identify replaced gaps even when aggregate assurance is unchanged", async () => {
+  const value = input();
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const first = repack(value, { protocolEvidence: [alpha] });
+  const second = repack(value, { protocolEvidence: [beta] });
+  const before = [{ id: "east", ...first }, { id: "west", ...second }, { id: "steady", ...value }];
+  const after = [{ id: "steady", ...value }, { id: "west", ...first }, { id: "east", ...second }];
+  const { code, body } = await cli("batch-diff", { before, after });
+  assert.equal(code, 3);
+  assert.equal(body.result.hasRegression, false);
+  assert.equal(body.result.hasCoverageRegression, true);
+  const [east, steady, west] = body.result.cases;
+  assert.deepEqual(east.assessment.changes, []);
+  assert.deepEqual(east.coverageChanges.map(row => [row.requirementId, row.regression]),
+    [["requirement.alpha", true], ["requirement.beta", false]]);
+  assert.deepEqual(steady.coverageChanges, []);
+  assert.deepEqual(west.coverageChanges, sdk.compareCaseCoverage(second, first).changes);
+  assert.equal(sdk.compareCaseBatches(before, before).hasCoverageRegression, false);
+  const unrelated = [{ id: "east", ...value, casePack: null }, { id: "new", ...value }];
+  const noPairs = sdk.compareCaseBatches(before, unrelated);
+  assert.equal(noPairs.hasCoverageRegression, false);
+  assert.ok(noPairs.cases.every(row => row.coverageChanges === null));
+});
+
 test("added and removed cases identify the single snapshot available for review", async () => {
   const original = input();
   const updated = repack(original, { createdAt: "2026-07-22T23:59:59.000Z" });
