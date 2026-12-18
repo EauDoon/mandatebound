@@ -699,3 +699,29 @@ test("batch review locates lost eligible envelopes despite identical coverage co
   assert.equal(unrelated.hasEnvelopeRegression, false);
   assert.ok(unrelated.cases.every(row => row.envelopeChanges === null));
 });
+
+test("collection filters intersect inclusive windows and all formats across cases", async () => {
+  const value = input();
+  const { contractDigest, ...contract } = value.casePack.coverageContract;
+  const instant = time => "2026-07-22T" + time + "Z";
+  function missing(id, from, until, mediaTypes) {
+    const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract, requirements: [
+      { ...contract.requirements[0], windowStart: instant(from), windowEnd: instant(until), mediaTypes },
+    ] });
+    return { ...repack(value, { coverageContract, protocolEvidence: value.casePack.protocolEvidence.slice(1) }),
+      id, anchors: { ...value.anchors, coverageContractDigest: coverageContract.contractDigest } };
+  }
+  const early = missing("a", "09:00:00.000", "12:00:00.000", ["application/json", "text/plain"]);
+  const late = missing("b", "12:00:00.000", "14:00:00.000", ["text/csv", "text/plain"]);
+  const { code, body } = await cli("bottlenecks", { cases: [late, early] });
+  assert.equal(code, 3);
+  const window = { start: instant("12:00:00.000"), end: instant("12:00:00.000") };
+  assert.deepEqual(body.result.bottlenecks[0].commonCapture,
+    { window, mediaTypes: ["text/plain"], requiresSeparateSearches: false });
+  const filters = cases => sdk.findBatchCollectionBottlenecks(cases).bottlenecks[0].commonCapture;
+  // Every pair shares a format, but none is common to all three.
+  const other = missing("c", "09:00:00.000", "14:00:00.000", ["application/json", "text/csv"]);
+  assert.deepEqual(filters([early, other, late]), { window, mediaTypes: [], requiresSeparateSearches: true });
+  const gap = missing("d", "12:00:00.001", "14:00:00.000", ["text/plain"]);
+  assert.deepEqual(filters([early, gap]), { window: null, mediaTypes: ["text/plain"], requiresSeparateSearches: true });
+});
