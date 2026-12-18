@@ -1,6 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { collectionRequests, compareAnchorMetadata, coverageChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
+import { collectionRequests, compareAnchorMetadata, coverageChanges, envelopeChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
 import { createCaseReport, csvCell } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -296,15 +296,19 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
       ...(single ? { snapshot: { assessedAt: single.assessedAt, casePackDigest: single.casePackDigest ?? null } } : {}),
       coverageChanges: previous && next && assessment?.comparable
         ? coverageChanges(previous.report, next.report) : null,
+      envelopeChanges: previous && next && assessment?.comparable
+        ? envelopeChanges(previous.report, next.report) : null,
       contextChanges, assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
   const hasCoverageRegression = cases.some((item) => item.coverageChanges?.some((change) => change.regression));
+  const hasEnvelopeRegression = cases.some((item) => item.envelopeChanges?.some((change) => change.regression));
   const hasContextDrift = cases.some((item) => item.contextChanges.length > 0);
   const comparable = cases.some((item) => item.change === "retained")
     && cases.every((item) => item.comparable !== false);
   return { format: "MandateBoundBatchComparison/v1" as const, valid: right.valid, beforeValid: left.valid,
     legalEffect: "not-determined" as const, sourceTruth: "unknown" as const,
-    comparable, hasRegression, hasCoverageRegression, hasContextDrift, needsReview: !right.valid || !comparable || hasRegression || hasContextDrift, cases,
+    comparable, hasRegression, hasCoverageRegression, hasEnvelopeRegression, hasContextDrift,
+    needsReview: !right.valid || !comparable || hasRegression || hasContextDrift, cases,
     note: "Removed cases require review, not closure. Comparisons use aggregate assurance; targeted evidence diffs remain available." };
 }

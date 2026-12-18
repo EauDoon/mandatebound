@@ -139,6 +139,15 @@ A regression identifies a previously satisfied requirement that lost that
 status. An empty list means no change. A null list means the case was added,
 removed or unavailable for comparison.
 
+Check `hasEnvelopeRegression` separately when the same number of envelopes
+still meets each requirement. A different eligible envelope can replace an
+earlier one. Each comparable row lists `envelopeChanges` by ID, including
+additions and losses, using the same criteria as `envelope-diff`. A lost
+eligible envelope or lost satisfied integrity raises this flag even if a
+replacement preserves coverage. A reorder alone produces an empty list.
+Added, removed and noncomparable cases have a null list. This diagnostic
+leaves `needsReview`, aggregate regression and exit codes unchanged.
+
 The coverage flag counts only observed losses in comparable pairs.
 It is independent of the existing aggregate `hasRegression` flag and exit
 codes. Check validity and comparability before interpreting it. Use
