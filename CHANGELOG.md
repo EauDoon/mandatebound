@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Collection groups expose shared capture times and media types and flag incompatible searches.
+
 - Batch comparisons identify eligible evidence replaced under unchanged coverage counts.
 
 - Batch comparisons identify lost coverage requirements even when the aggregate status is unchanged. Existing exit codes and aggregate regression flags are preserved.

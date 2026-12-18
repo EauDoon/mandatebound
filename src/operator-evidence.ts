@@ -205,9 +205,20 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     group.push(row);
     grouped.set(key, group);
   }
+  function commonCapture(requirements: typeof rows) {
+    // Nonempty group. Validated UTC timestamps sort chronologically and endpoints are inclusive.
+    let { windowStart: start, windowEnd: end, mediaTypes } = requirements[0]!;
+    for (const row of requirements) {
+      if (row.windowStart > start) start = row.windowStart;
+      if (row.windowEnd < end) end = row.windowEnd;
+      mediaTypes = mediaTypes.filter(type => row.mediaTypes.includes(type));
+    }
+    return { window: start <= end ? { start, end } : null, mediaTypes,
+      requiresSeparateSearches: start > end || mediaTypes.length === 0 };
+  }
   const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => ({
     sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
-    caseIds: requirements.map((item) => item.caseId), requirements,
+    caseIds: requirements.map((item) => item.caseId), requirements, commonCapture: commonCapture(requirements),
   }));
   return { format: "MandateBoundCollectionBottlenecks/v1" as const, valid: batch.valid,
     legalEffect: "not-determined" as const, globalCompleteness: "not-established" as const,
