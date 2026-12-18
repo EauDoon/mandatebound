@@ -70,12 +70,23 @@ export function summarizeCaseSources(input: CaseAssessmentInput) {
 export function createCaseCaptureTimeline(input: CaseAssessmentInput) {
   const { pack, report, boundary, assessmentMillis } = evidenceContext(input);
   const verified = new Map(report.envelopes.map((item) => [item.envelopeId, item]));
-  const events = (pack?.protocolEvidence ?? []).map((item) => ({
-    envelopeId: item.envelopeId, sourceId: item.sourceId, eventClass: item.eventClass,
-    capturedAt: item.capturedAt, afterAssessment: assessmentMillis === null ? null : Date.parse(item.capturedAt) > assessmentMillis,
-    evidenceEligible: verified.get(item.envelopeId)?.evidenceEligible === true,
-    integrityStatus: verified.get(item.envelopeId)?.integrityStatus ?? "unknown",
-  })).sort((a, b) => {
+  // Coverage contracts declare at most one requirement for each source and event class.
+  const requirements = new Map(pack?.coverageContract.requirements.map((row) => [`${row.sourceId}\0${row.eventClass}`, row]));
+  const events = (pack?.protocolEvidence ?? []).map((item) => {
+    const captured = Date.parse(item.capturedAt);
+    const rule = requirements.get(`${item.sourceId}\0${item.eventClass}`);
+    const early = rule ? Date.parse(rule.windowStart) - captured : 0;
+    const late = rule ? captured - Date.parse(rule.windowEnd) : 0;
+    const timing = early > 0 ? "before_window" as const : late > 0 ? "after_window" as const : "within_window" as const;
+    const coverageFilter = rule ? { requirementId: rule.requirementId, timing,
+      outsideByMilliseconds: Math.max(0, early, late), mediaTypeAccepted: rule.mediaTypes.includes(item.mediaType) } : null;
+    return { envelopeId: item.envelopeId, sourceId: item.sourceId, eventClass: item.eventClass,
+      capturedAt: item.capturedAt, afterAssessment: assessmentMillis === null ? null : captured > assessmentMillis,
+      mediaType: item.mediaType, coverageFilter,
+      evidenceEligible: verified.get(item.envelopeId)?.evidenceEligible === true,
+      integrityStatus: verified.get(item.envelopeId)?.integrityStatus ?? "unknown",
+    };
+  }).sort((a, b) => {
     // Validated captures use fixed-width UTC timestamps with milliseconds.
     if (a.capturedAt !== b.capturedAt) return a.capturedAt < b.capturedAt ? -1 : 1;
     return a.envelopeId < b.envelopeId ? -1 : a.envelopeId > b.envelopeId ? 1 : 0;
