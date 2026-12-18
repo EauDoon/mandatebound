@@ -72,7 +72,7 @@ import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 import { advanceCustody, backupCustody, recoverCustodyPrefix, restoreCustody, initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
-import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
+import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, renderCollectionBottlenecksCsv, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
 import type { StoreCheckpoint } from "./store.js";
 import { ReviewInputError, reviewExternalEvidence } from "./review.js";
 import { SIMULATION_SCENARIOS, simulateScenario } from "./simulator.js";
@@ -1203,7 +1203,7 @@ export async function runCli(
         const invocation = requireSubcommandInput(args, OPERATOR_ACTIONS);
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
-        const format = assertOutputFormat(args, invocation.action === "queue" ? ["json", "csv"] : ["json"]);
+        const format = assertOutputFormat(args, ["queue", "bottlenecks"].includes(invocation.action) ? ["json", "csv"] : ["json"]);
         if (invocation.action === "review-choice-handoff") {
           const { maxBytes, maxNodes, maxDepth } = CLI_INPUT_LIMITS.choiceHandoffReview;
           const input = asObject(await readInput(invocation.path, stdin, maxBytes, { maxNodes, maxDepth }));
@@ -1419,8 +1419,13 @@ export async function runCli(
             writeJson(stdout, { ok: result.valid && !result.needsReview, result });
             return !result.valid ? CLI_EXIT.INVALID : result.needsReview ? CLI_EXIT.CONFLICT : CLI_EXIT.SUCCESS;
           }
-          const result = invocation.action === "bottlenecks" ? findBatchCollectionBottlenecks(cases)
-            : invocation.action === "findings" ? summarizeBatchFindings(cases) : assessCases(cases);
+          if (invocation.action === "bottlenecks") {
+            const report = findBatchCollectionBottlenecks(cases);
+            if (format === "csv") stdout.write(renderCollectionBottlenecksCsv(report));
+            else writeJson(stdout, { ok: report.valid, result: report });
+            return report.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
+          }
+          const result = invocation.action === "findings" ? summarizeBatchFindings(cases) : assessCases(cases);
           writeJson(stdout, { ok: result.valid, result });
           return result.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
         }
