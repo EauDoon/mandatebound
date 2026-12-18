@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Batch comparisons identify eligible evidence replaced under unchanged coverage counts.
+
 - Batch comparisons identify lost coverage requirements even when the aggregate status is unchanged. Existing exit codes and aggregate regression flags are preserved.
 
 - Operator bottlenecks retain each requirement's capture window and accepted media types. The new CSV worksheet includes cases with no reported unmet requirements and identifies unassessable packs.

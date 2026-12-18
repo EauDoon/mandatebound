@@ -120,12 +120,11 @@ export function compareCaseCoverage(before: CaseAssessmentInput, after: CaseAsse
     beforeValid: left.valid, afterValid: right.valid, changes, hasRegression: changes.some((item) => item.regression) };
 }
 
-/** Show eligibility transitions even when aggregate assurance is unchanged. */
-export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, compatibility } = comparisonContext(before, after);
+/** Compare already assessed envelopes only after checking case and coverage compatibility. */
+export function envelopeChanges(left: MandateBoundCaseReport, right: MandateBoundCaseReport) {
   const old = new Map(left.envelopes.map((item) => [item.envelopeId, item]));
   const current = new Map(right.envelopes.map((item) => [item.envelopeId, item]));
-  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
+  return [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
     const unchanged = previous?.integrityStatus === next?.integrityStatus
@@ -136,7 +135,13 @@ export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAss
     return unchanged ? [] : [{ envelopeId: id, before: previous, after: next,
       regression: (previous?.evidenceEligible === true && next?.evidenceEligible !== true)
         || (previous?.integrityStatus === "satisfied" && next?.integrityStatus !== "satisfied") }];
-  }) : [];
+  });
+}
+
+/** Show eligibility transitions even when aggregate assurance is unchanged. */
+export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAssessmentInput) {
+  const { left, right, compatibility } = comparisonContext(before, after);
+  const changes = compatibility.comparable ? envelopeChanges(left, right) : [];
   return { format: "MandateBoundEnvelopeComparison/v1" as const, ...compatibility,
     legalEffect: "not-determined" as const, beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     beforeValid: left.valid, afterValid: right.valid, changes, hasRegression: changes.some((item) => item.regression) };
