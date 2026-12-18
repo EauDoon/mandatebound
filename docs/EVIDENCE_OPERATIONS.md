@@ -91,6 +91,19 @@ structurally rejected packs also appear under `unassessableCaseIds`. Source name
 are caller-scoped labels, not authenticated cross-case identities. Grouping work
 does not combine policies or establish evidence completeness.
 
+Use `mandatebound operator bottlenecks --input queue.json --format csv` for
+a collection worksheet. Each unmet requirement retains its own capture
+window and accepted media types, even when two cases name the same source.
+The media types cell contains a JSON array. Keep the case and contract
+digests with each row. These windows describe the original evidence, not
+a deadline for a reviewer.
+
+Cases without requirement rows still appear. `unassessable` means the pack
+could not be assessed. `no_unmet_requirement_reported` can still accompany
+a failed verification. Check the verification column separately. The CLI
+returns 3 for an invalid batch assessment even when it prints a worksheet.
+The export contains case metadata and no evidence bodies.
+
 ## Recurring verifier findings
 
 `operator findings` (`summarizeBatchFindings`) accepts the same named batch and

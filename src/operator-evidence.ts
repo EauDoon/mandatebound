@@ -1,7 +1,7 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
 import { collectionRequests, compareAnchorMetadata, inventoryFromReport, rawSnapshots } from "./operator-review.js";
-import { createCaseReport } from "./report.js";
+import { createCaseReport, csvCell } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
   const asOf = typeof input.anchors.asOf === "string" ? input.anchors.asOf : null;
@@ -193,6 +193,7 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
       return requirement?.status === "satisfied" || requirement?.status === "not_applicable" ? [] : [{
         caseId: id, sourceId: item.sourceId, eventClass: item.eventClass, requirementId: item.requirementId,
         status: requirement?.status ?? "unknown", matchedEnvelopes: requirement?.matchedEnvelopes ?? 0,
+        windowStart: item.windowStart, windowEnd: item.windowEnd, mediaTypes: [...item.mediaTypes],
         minEnvelopes: item.minEnvelopes, coverageContractDigest: pack.coverageContract.contractDigest,
       }];
     });
@@ -214,6 +215,34 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     cases: ordered.map(({ id, report }) => ({ id, valid: report.valid, casePackDigest: report.casePackDigest ?? null,
       assessedAt: report.assessedAt })),
     note: "Groups coordinate collection only. Each requirement keeps its case and coverage contract; source IDs are caller-scoped." };
+}
+
+/** Keep collection windows attached to individual requirements even when source labels coincide. */
+export function renderCollectionBottlenecksCsv(report: ReturnType<typeof findBatchCollectionBottlenecks>): string {
+  const cases = new Map(report.cases.map((item) => [item.id, item]));
+  const rows: (string | number)[][] = [[
+    "caseId", "casePackDigest", "assessedAt", "verification", "kind", "sourceId", "eventClass",
+    "requirementId", "status", "matchedEnvelopes", "minEnvelopes", "windowStart", "windowEnd",
+    "mediaTypes", "coverageContractDigest", "legalEffect", "globalCompleteness",
+  ]];
+  const listed = new Set<string>();
+  const metadata = (item: typeof report.cases[number]) => [
+    item.id, item.casePackDigest ?? "unavailable", item.assessedAt, item.valid ? "valid" : "not valid",
+  ];
+  for (const group of report.bottlenecks) {
+    for (const task of group.requirements) {
+      listed.add(task.caseId);
+      rows.push([...metadata(cases.get(task.caseId)!), "requirement", task.sourceId, task.eventClass,
+        task.requirementId, task.status, task.matchedEnvelopes, task.minEnvelopes, task.windowStart, task.windowEnd,
+        JSON.stringify(task.mediaTypes), task.coverageContractDigest, report.legalEffect, report.globalCompleteness]);
+    }
+  }
+  for (const item of report.cases) {
+    if (listed.has(item.id)) continue;
+    rows.push([...metadata(item), item.casePackDigest === null ? "unassessable" : "no_unmet_requirement_reported",
+      "", "", "", "", "", "", "", "", "", "", report.legalEffect, report.globalCompleteness]);
+  }
+  return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
 /** Group verifier identities, not diagnostic text, for recurring issue investigation. */
