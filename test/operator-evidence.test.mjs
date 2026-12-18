@@ -676,3 +676,26 @@ test("validity windows report whole remaining seconds that the strict JSON reade
   assert.equal(printed.code, 0);
   assert.doesNotThrow(() => sdk.parseStrictJson(JSON.stringify(printed.body)));
 });
+
+test("batch review locates lost eligible envelopes despite identical coverage counts", async () => {
+  const value = input();
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const replacement = envelope(alpha, { envelopeId: "envelope.gamma" });
+  const revised = repack(value, { protocolEvidence: [beta, replacement] });
+  const reordered = repack(value, { protocolEvidence: [beta, alpha] });
+  const before = [{ id: "a", ...value }, { id: "b", ...value }];
+  const after = [{ id: "b", ...reordered }, { id: "a", ...revised }];
+  const { code, body: { result } } = await cli("batch-diff", { before, after });
+  assert.equal(code, 0);
+  assert.equal(result.hasRegression, false);
+  assert.equal(result.hasCoverageRegression, false);
+  assert.equal(result.hasEnvelopeRegression, true);
+  assert.deepEqual(result.cases[0].coverageChanges, []);
+  assert.deepEqual(result.cases[0].envelopeChanges.map(row => [row.envelopeId, row.regression]),
+    [["envelope.alpha", true], ["envelope.gamma", false]]);
+  assert.deepEqual(result.cases[0].envelopeChanges, sdk.compareCaseEnvelopes(value, revised).changes);
+  assert.deepEqual(result.cases[1].envelopeChanges, []);
+  const unrelated = sdk.compareCaseBatches(before, [{ id: "b", ...value, casePack: null }, { id: "c", ...value }]);
+  assert.equal(unrelated.hasEnvelopeRegression, false);
+  assert.ok(unrelated.cases.every(row => row.envelopeChanges === null));
+});
