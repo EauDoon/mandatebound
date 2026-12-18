@@ -1,6 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { collectionRequests, compareAnchorMetadata, inventoryFromReport, rawSnapshots } from "./operator-review.js";
+import { collectionRequests, compareAnchorMetadata, coverageChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
 import { createCaseReport, csvCell } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -294,14 +294,17 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
       afterValid: next?.report.valid ?? null,
       comparable: assessment?.comparable ?? null, regression: next === undefined || assessment?.hasRegression === true,
       ...(single ? { snapshot: { assessedAt: single.assessedAt, casePackDigest: single.casePackDigest ?? null } } : {}),
+      coverageChanges: previous && next && assessment?.comparable
+        ? coverageChanges(previous.report, next.report) : null,
       contextChanges, assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
+  const hasCoverageRegression = cases.some((item) => item.coverageChanges?.some((change) => change.regression));
   const hasContextDrift = cases.some((item) => item.contextChanges.length > 0);
   const comparable = cases.some((item) => item.change === "retained")
     && cases.every((item) => item.comparable !== false);
   return { format: "MandateBoundBatchComparison/v1" as const, valid: right.valid, beforeValid: left.valid,
     legalEffect: "not-determined" as const, sourceTruth: "unknown" as const,
-    comparable, hasRegression, hasContextDrift, needsReview: !right.valid || !comparable || hasRegression || hasContextDrift, cases,
+    comparable, hasRegression, hasCoverageRegression, hasContextDrift, needsReview: !right.valid || !comparable || hasRegression || hasContextDrift, cases,
     note: "Removed cases require review, not closure. Comparisons use aggregate assurance; targeted evidence diffs remain available." };
 }
