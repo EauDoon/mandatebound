@@ -148,6 +148,32 @@ test("capture timeline orders instants, preserves ties, and flags future capture
   assert.equal((await cli("timeline", changed)).code, 3);
 });
 
+test("timeline explains capture filters separately from eligibility and assessment time", async () => {
+  const value = input();
+  const [alpha, beta] = value.casePack.protocolEvidence;
+  const match = { requirementId: "requirement.alpha", timing: "within_window",
+    outsideByMilliseconds: 0, mediaTypeAccepted: true };
+  for (const [changes, expected, code] of [
+    [{ capturedAt: "2026-07-22T00:00:00.000Z" }, match, 0],
+    [{ capturedAt: "2026-07-22T23:59:59.999Z" }, match, 0],
+    [{ capturedAt: value.anchors.asOf }, { ...match, timing: "after_window", outsideByMilliseconds: 1 }, 3],
+    [{ capturedAt: "2026-07-21T23:59:58.750Z", mediaType: "text/plain" },
+      { ...match, timing: "before_window", outsideByMilliseconds: 1250, mediaTypeAccepted: false }, 3],
+    [{ mediaType: "text/plain" }, { ...match, mediaTypeAccepted: false }, 3],
+    [{ eventClass: beta.eventClass }, null, 3],
+    [{ upstreamValid: false }, match, 3],
+  ]) {
+    const item = envelope(alpha, changes);
+    const result = await cli("timeline", repack(value, { protocolEvidence: [beta, item] }));
+    const row = result.body.result.events.find((event) => event.envelopeId === alpha.envelopeId);
+    assert.equal(result.code, code);
+    assert.deepEqual(row.coverageFilter, expected);
+    assert.equal(row.mediaType, item.mediaType);
+    assert.equal(row.afterAssessment, false);
+    assert.equal(row.evidenceEligible, code === 0);
+  }
+});
+
 test("timeline orders adjacent milliseconds across midnight and breaks ties by envelope ID", async () => {
   const value = input();
   const [alpha, beta] = value.casePack.protocolEvidence;
