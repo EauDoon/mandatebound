@@ -128,8 +128,21 @@ matches caller IDs, retains added and removed cases, and runs the existing aggre
 assurance and anchor-context comparisons on retained cases. A removed case requires
 review, never silently counts as resolved. Anchor drift includes assessment time,
 coverage pins, external-trust pin and supplied raw-evidence hashes. IDs are labels,
-not proof of identity. Use `coverage-diff`, `envelope-diff` and `finding-diff` for
-requirement-level detail beyond aggregate assurance.
+not proof of identity.
+
+Check `hasCoverageRegression` when two versions both have missing evidence.
+For example, a newer version can supply execution evidence while dropping
+the previously satisfied authorization requirement. The aggregate status
+can stay unchanged. Each comparable row lists `coverageChanges` with the
+previous and current status and matched counts, as in `coverage-diff`.
+A regression identifies a previously satisfied requirement that lost that
+status. An empty list means no change. A null list means the case was added,
+removed or unavailable for comparison.
+
+The coverage flag counts only observed losses in comparable pairs.
+It is independent of the existing aggregate `hasRegression` flag and exit
+codes. Check validity and comparability before interpreting it. Use
+`envelope-diff` and `finding-diff` for further detail.
 
 If the CLI cannot read a named case or its anchors, the input error points
 to the original array and zero-based index. For example, `after[1]` means
