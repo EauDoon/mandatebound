@@ -43,6 +43,15 @@ before evaluation with `ALB_CLI_INPUT` and exit 3.
 Use it to investigate timing gaps without exposing payloads. Capture times are
 source assertions, not proof of actual event order, causation, or settlement.
 
+Each event includes its declared `mediaType`. A `null` `coverageFilter` means
+no requirement names that source and event class together. Otherwise the filter
+identifies the `requirementId`, checks `mediaTypeAccepted` independently, and
+reports `timing` as `before_window`, `within_window`, or `after_window`.
+`outsideByMilliseconds` measures the distance to the nearest permitted instant,
+zero anywhere inside the inclusive window. For example, a capture at midnight
+can coincide with assessment and still be one millisecond past the previous
+day's window. Matching both filters alone does not establish eligibility.
+
 ## Mapping lineage
 
 `operator lineage` (`traceCaseMappings`) connects each protocol envelope's mapping
