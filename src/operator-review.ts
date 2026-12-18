@@ -98,18 +98,23 @@ function comparisonContext(before: CaseAssessmentInput, after: CaseAssessmentInp
   return { left, right, compatibility };
 }
 
-/** Same-case, same-coverage-anchor changes, not a confidence score. */
-export function compareCaseCoverage(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, compatibility } = comparisonContext(before, after);
+/** Reuse the same requirement comparison for already verified, comparable batch rows. */
+export function coverageChanges(left: MandateBoundCaseReport, right: MandateBoundCaseReport) {
   const old = new Map(left.coverage.map((item) => [item.requirementId, item]));
   const current = new Map(right.coverage.map((item) => [item.requirementId, item]));
-  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
+  return [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((id) => {
     const previous = old.get(id) ?? null;
     const next = current.get(id) ?? null;
     const unchanged = previous?.status === next?.status && previous?.matchedEnvelopes === next?.matchedEnvelopes;
     return unchanged ? [] : [{ requirementId: id, before: previous, after: next,
       regression: previous?.status === "satisfied" && next?.status !== "satisfied" }];
-  }) : [];
+  });
+}
+
+/** Same-case, same-coverage-anchor changes, not a confidence score. */
+export function compareCaseCoverage(before: CaseAssessmentInput, after: CaseAssessmentInput) {
+  const { left, right, compatibility } = comparisonContext(before, after);
+  const changes = compatibility.comparable ? coverageChanges(left, right) : [];
   return { format: "MandateBoundCoverageComparison/v1" as const, ...compatibility,
     legalEffect: "not-determined" as const, beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     beforeValid: left.valid, afterValid: right.valid, changes, hasRegression: changes.some((item) => item.regression) };
