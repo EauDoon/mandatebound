@@ -237,6 +237,31 @@ test("coverage comparison locates lost requirements under unchanged coverage pin
   assert.equal(invalidUnchangedCoverage.json().ok, false);
 });
 
+test("collection worksheet retains case-specific windows, ready and unassessable rows", async () => {
+  const value = invocation();
+  const { casePackDigest, ...material } = value.casePack;
+  const missing = createMandateBoundCasePack({ ...material, protocolEvidence: material.protocolEvidence.slice(1) });
+  const cases = [{ id: "ready", ...value }, { id: "missing", ...value, casePack: missing },
+    { id: "incomplete", ...value, casePack: null }];
+  const args = ["operator", "bottlenecks", "--format", "csv"];
+  const result = await cli(args, { cases });
+  assert.equal(result.code, 3);
+  const [header, task, unknown, ready, end] = result.output.split("\r\n");
+  assert.equal(end, "");
+  assert.match(header, /"windowStart","windowEnd","mediaTypes"/);
+  assert.match(task, /^"missing",/);
+  assert.ok(task.includes('"requirement.alpha","missing","0","1"'));
+  assert.ok(task.includes(material.coverageContract.requirements[0].windowStart));
+  assert.ok(task.includes('"[""application/json""]"'));
+  assert.ok(task.includes(material.coverageContract.contractDigest));
+  assert.ok(unknown.includes('"unassessable"'));
+  assert.ok(ready.includes('"no_unmet_requirement_reported"'));
+  assert.ok([unknown, ready, task].every(row => row.endsWith('"not-determined","not-established"')));
+  assert.ok(!result.output.includes(value.anchors.rawEvidence[0].bytesBase64));
+  assert.equal((await cli(args, { cases: [...cases].reverse() })).output, result.output);
+  assert.equal((await cli(args, { cases: [cases[0]] })).code, 0);
+});
+
 test("queue CSV preserves task-free cases and neutralizes hostile presentation fields", async () => {
   const { pack, anchors } = operatorFixture();
   const queue = createCaseReviewQueue([{ id: "ready", casePack: pack, anchors }]);

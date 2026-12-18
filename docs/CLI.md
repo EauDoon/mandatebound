@@ -23,8 +23,8 @@ guides with worked examples are linked from each section.
   is written to stderr as one JSON line with `"level": "error"`. Messages never
   reflect paths, input values or exception text.
 - `--format json` is accepted everywhere JSON is the output. Only
-  `case-report`, `ap2-dispute render`, `ap2-dispute packet` and
-  `operator queue` offer other formats.
+  `case-report`, `ap2-dispute render`, `ap2-dispute packet`,
+  `operator queue` and [`operator bottlenecks`](EVIDENCE_OPERATIONS.md#cross-case-collection-bottlenecks) offer other formats.
 
 ### Input limits
 
