@@ -751,3 +751,35 @@ test("collection filters intersect inclusive windows and all formats across case
   const gap = missing("d", "12:00:00.001", "14:00:00.000", ["text/plain"]);
   assert.deepEqual(filters([early, gap]), { window: null, mediaTypes: ["text/plain"], requiresSeparateSearches: true });
 });
+
+test("separate searches retain the largest group sharing a format at one instant", async () => {
+  const value = input();
+  const { contractDigest, ...contract } = value.casePack.coverageContract;
+  const instant = time => "2026-07-22T" + time + "Z";
+  function missing(id, from, until, mediaTypes) {
+    const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract, requirements: [
+      { ...contract.requirements[0], windowStart: instant(from), windowEnd: instant(until), mediaTypes },
+    ] });
+    return { ...repack(value, { coverageContract, protocolEvidence: value.casePack.protocolEvidence.slice(1) }),
+      id, anchors: { ...value.anchors, coverageContractDigest: coverageContract.contractDigest } };
+  }
+  const early = missing("a", "09:00:00.000", "12:00:00.000", ["application/json", "text/plain"]);
+  const late = missing("b", "12:00:00.000", "14:00:00.000", ["text/csv", "text/plain"]);
+  const middle = missing("c", "11:00:00.000", "13:00:00.000", ["text/plain"]);
+  const gap = missing("d", "12:00:00.001", "15:00:00.000", ["text/plain"]);
+  const cases = [gap, early, middle, late];
+  const { code, body } = await cli("bottlenecks", { cases });
+  assert.equal(code, 3);
+  const group = body.result.bottlenecks[0];
+  assert.equal(group.commonCapture.requiresSeparateSearches, true);
+  assert.deepEqual(group.largestSharedSearch, {
+    window: { start: instant("12:00:00.000"), end: instant("12:00:00.000") },
+    mediaType: "text/plain", caseIds: ["a", "b", "c"], remainingCaseIds: ["d"],
+  });
+  const search = batch => sdk.findBatchCollectionBottlenecks(batch).bottlenecks[0].largestSharedSearch;
+  assert.deepEqual(search([...cases].reverse()), group.largestSharedSearch);
+  assert.equal(search([early, gap]), null);
+  assert.equal(search([early, late]), null);
+  const other = missing("e", "11:00:00.000", "13:00:00.000", ["application/json", "text/csv"]);
+  assert.deepEqual(search([early, late, other]).caseIds, ["a", "e"]);
+});
