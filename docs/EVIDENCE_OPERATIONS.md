@@ -115,8 +115,18 @@ accepted media type. Its `caseIds` can use those filters together. Review
 `remainingCaseIds` separately. For equal counts, the earliest shared
 start wins, then the first media type in lexical order. A null result
 means either the whole group already shares filters or no pair does.
-This is one starting point for collection. It does not minimize the
-total number of searches or change any case assessment.
+Use `searchPlan` to work through the whole group. Each entry lists case
+IDs, their shared inclusive window and all formats they have in common.
+The plan starts with the largest compatible group and repeats on the
+remaining cases. When no pair can share a search, each remaining case
+gets its own entry. A group that already shares filters needs one entry.
+
+For example, two cases overlap only at 11:00 and another pair overlap
+between 14:00 and 15:00. A fifth case accepts only CSV while the other
+four require plain text. The plan gives the reviewer three searches and
+lists each case once within this source and event class. This greedy
+grouping need not minimize the total number of searches. It leaves each
+case assessment and the case-level CSV worksheet unchanged.
 
 Use `mandatebound operator bottlenecks --input queue.json --format csv` for
 a collection worksheet. Each unmet requirement retains its own capture
