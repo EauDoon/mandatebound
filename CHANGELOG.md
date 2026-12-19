@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Collection bottlenecks group the remaining cases into compatible searches and retain isolated cases with their own filters.
+
 - When collection filters conflict, the operator report identifies the largest group that can still share one search and lists the remaining cases.
 
 - Capture timelines show which requirement applies, how far a capture fell outside its window and whether its media type was accepted.
