@@ -255,11 +255,32 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     return { window: commonCapture(best).window, mediaType, caseIds,
       remainingCaseIds: requirements.map(row => row.caseId).filter(id => !caseIds.includes(id)) };
   }
+  // Reuse the first search, then repeat on unassigned cases only. Once
+  // no pair shares filters, preserve each remaining case as a separate task.
+  function searchPlan(requirements: typeof rows, first: ReturnType<typeof largestSharedSearch>) {
+    function task(items: typeof rows) {
+      const { window, mediaTypes } = commonCapture(items);
+      return { caseIds: items.map(item => item.caseId), window, mediaTypes };
+    }
+    const plan = [];
+    let remaining = requirements;
+    let search = first;
+    while (search) {
+      const ids = new Set(search.caseIds);
+      plan.push(task(remaining.filter(item => ids.has(item.caseId))));
+      remaining = remaining.filter(item => !ids.has(item.caseId));
+      search = largestSharedSearch(remaining);
+    }
+    return [...plan, ...remaining.map(item => task([item]))];
+  }
   const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => {
     const shared = commonCapture(requirements);
+    const first = shared.requiresSeparateSearches ? largestSharedSearch(requirements) : null;
+    const caseIds = requirements.map(item => item.caseId);
     return { sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
-      caseIds: requirements.map((item) => item.caseId), requirements, commonCapture: shared,
-      largestSharedSearch: shared.requiresSeparateSearches ? largestSharedSearch(requirements) : null };
+      caseIds, requirements, commonCapture: shared, largestSharedSearch: first,
+      searchPlan: shared.requiresSeparateSearches ? searchPlan(requirements, first)
+        : [{ caseIds, window: shared.window, mediaTypes: shared.mediaTypes }] };
   });
   return { format: "MandateBoundCollectionBottlenecks/v1" as const, valid: batch.valid,
     legalEffect: "not-determined" as const, globalCompleteness: "not-established" as const,
