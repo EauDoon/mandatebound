@@ -227,10 +227,40 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     return { window: start <= end ? { start, end } : null, mediaTypes,
       requiresSeparateSearches: start > end || mediaTypes.length === 0 };
   }
-  const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => ({
-    sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
-    caseIds: requirements.map((item) => item.caseId), requirements, commonCapture: commonCapture(requirements),
-  }));
+  // Every nonempty intersection includes its latest start. At each such
+  // instant count cases by format. Earliest start then lexical format break ties.
+  function largestSharedSearch(requirements: typeof rows) {
+    let best: typeof rows = [];
+    let mediaType = "";
+    for (const start of [...new Set(requirements.map(row => row.windowStart))].sort()) {
+      const byFormat = new Map<string, typeof rows>();
+      for (const row of requirements) {
+        if (row.windowStart > start || row.windowEnd < start) continue;
+        for (const type of new Set(row.mediaTypes)) {
+          const matches = byFormat.get(type) ?? [];
+          matches.push(row);
+          byFormat.set(type, matches);
+        }
+      }
+      for (const type of [...byFormat.keys()].sort()) {
+        const matches = byFormat.get(type)!;
+        if (matches.length > best.length) {
+          best = matches;
+          mediaType = type;
+        }
+      }
+    }
+    if (best.length < 2) return null;
+    const caseIds = best.map(row => row.caseId);
+    return { window: commonCapture(best).window, mediaType, caseIds,
+      remainingCaseIds: requirements.map(row => row.caseId).filter(id => !caseIds.includes(id)) };
+  }
+  const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => {
+    const shared = commonCapture(requirements);
+    return { sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
+      caseIds: requirements.map((item) => item.caseId), requirements, commonCapture: shared,
+      largestSharedSearch: shared.requiresSeparateSearches ? largestSharedSearch(requirements) : null };
+  });
   return { format: "MandateBoundCollectionBottlenecks/v1" as const, valid: batch.valid,
     legalEffect: "not-determined" as const, globalCompleteness: "not-established" as const,
     bottlenecks, unassessableCaseIds: ordered.filter(({ report }) => report.casePackDigest === undefined).map(({ id }) => id),

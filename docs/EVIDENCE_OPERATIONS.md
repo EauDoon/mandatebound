@@ -109,6 +109,15 @@ filters can narrow a search. Check every case separately for identity,
 counts and the remaining criteria. Matching filters alone cannot show
 that one record satisfies several cases.
 
+If separate searches are needed, `largestSharedSearch` identifies the
+largest subset of at least two cases sharing a capture window and one
+accepted media type. Its `caseIds` can use those filters together. Review
+`remainingCaseIds` separately. For equal counts, the earliest shared
+start wins, then the first media type in lexical order. A null result
+means either the whole group already shares filters or no pair does.
+This is one starting point for collection. It does not minimize the
+total number of searches or change any case assessment.
+
 Use `mandatebound operator bottlenecks --input queue.json --format csv` for
 a collection worksheet. Each unmet requirement retains its own capture
 window and accepted media types, even when two cases name the same source.
