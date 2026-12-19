@@ -783,3 +783,35 @@ test("separate searches retain the largest group sharing a format at one instant
   const other = missing("e", "11:00:00.000", "13:00:00.000", ["application/json", "text/csv"]);
   assert.deepEqual(search([early, late, other]).caseIds, ["a", "e"]);
 });
+
+test("collection search plan assigns every case once across disjoint groups and singletons", async () => {
+  const value = input();
+  const { contractDigest, ...contract } = value.casePack.coverageContract;
+  const instant = hour => "2026-07-22T" + hour + ":00:00.000Z";
+  function missing(id, from, until, mediaTypes = ["text/plain"]) {
+    const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract, requirements: [
+      { ...contract.requirements[0], windowStart: instant(from), windowEnd: instant(until), mediaTypes },
+    ] });
+    return { ...repack(value, { coverageContract, protocolEvidence: value.casePack.protocolEvidence.slice(1) }),
+      id, anchors: { ...value.anchors, coverageContractDigest: coverageContract.contractDigest } };
+  }
+  const a = missing("a", "09", "11");
+  const b = missing("b", "11", "12");
+  const c = missing("c", "13", "16", ["application/json", "text/plain"]);
+  const d = missing("d", "14", "15");
+  const e = missing("e", "09", "16", ["text/csv"]);
+  const cases = [e, d, b, c, a];
+  const { code, body } = await cli("bottlenecks", { cases });
+  assert.equal(code, 3);
+  const group = body.result.bottlenecks[0];
+  const first = { caseIds: ["a", "b"], window: { start: instant("11"), end: instant("11") }, mediaTypes: ["text/plain"] };
+  const last = { caseIds: ["e"], window: { start: instant("09"), end: instant("16") }, mediaTypes: ["text/csv"] };
+  assert.deepEqual(group.largestSharedSearch.remainingCaseIds, ["c", "d", "e"]);
+  assert.deepEqual(group.searchPlan, [first,
+    { caseIds: ["c", "d"], window: { start: instant("14"), end: instant("15") }, mediaTypes: ["text/plain"] },
+    last]);
+  const plan = subset => sdk.findBatchCollectionBottlenecks(subset).bottlenecks[0].searchPlan;
+  assert.deepEqual(plan([...cases].reverse()), group.searchPlan);
+  assert.deepEqual(plan([b, a]), [first]);
+  assert.deepEqual(plan([e]), [last]);
+});
