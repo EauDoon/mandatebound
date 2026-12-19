@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- When collection filters conflict, the operator report identifies the largest group that can still share one search and lists the remaining cases.
+
 - Capture timelines show which requirement applies, how far a capture fell outside its window and whether its media type was accepted.
 
 - Collection groups expose shared capture times and media types and flag incompatible searches.
