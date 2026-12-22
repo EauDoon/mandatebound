@@ -121,6 +121,14 @@ The plan starts with the largest compatible group and repeats on the
 remaining cases. When no pair can share a search, each remaining case
 gets its own entry. A group that already shares filters needs one entry.
 
+When all cases accept at least one common format, `minimumSearchPlan`
+gives a second option with the fewest searches. Start with the earliest
+window end and collect every case covering that instant. Repeat for the
+remaining cases. Windows include both endpoints. With windows 09 to 10,
+10 to 11 twice, 11 to 12 twice and 12 to 13, searches at 10 and 12 cover
+all six. Starting with the largest group at 11 takes three searches.
+Without a common format this option is null. Use `searchPlan` instead.
+
 For example, two cases overlap only at 11:00 and another pair overlap
 between 14:00 and 15:00. A fifth case accepts only CSV while the other
 four require plain text. The plan gives the reviewer three searches and
@@ -184,6 +192,11 @@ eligible envelope or lost satisfied integrity raises this flag even if a
 replacement preserves coverage. A reorder alone produces an empty list.
 Added, removed and noncomparable cases have a null list. This diagnostic
 leaves `needsReview`, aggregate regression and exit codes unchanged.
+
+Each comparable retained case also includes `findingChanges`, the same
+code, path and before and after counts as `finding-diff`. An empty list
+means the counts match. A null value means no comparison was possible.
+Disappearance alone cannot establish resolution. Exit codes are unchanged.
 
 The coverage flag counts only observed losses in comparable pairs.
 It is independent of the existing aggregate `hasRegression` flag and exit

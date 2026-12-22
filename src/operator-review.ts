@@ -148,8 +148,7 @@ export function compareCaseEnvelopes(before: CaseAssessmentInput, after: CaseAss
 }
 
 /** Compare verifier issue identities and multiplicities, never raw exception text. */
-export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAssessmentInput) {
-  const { left, right, compatibility } = comparisonContext(before, after);
+export function findingChanges(left: MandateBoundCaseReport, right: MandateBoundCaseReport) {
   const counts = (report: typeof left) => {
     const entries = new Map<string, { code: string; path: string; count: number }>();
     for (const item of report.findings) {
@@ -160,13 +159,18 @@ export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAsse
   };
   const old = counts(left);
   const current = counts(right);
-  const changes = compatibility.comparable ? [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((key) => {
+  return [...new Set([...old.keys(), ...current.keys()])].sort().flatMap((key) => {
     const previous = old.get(key);
     const next = current.get(key);
     const identity = next ?? previous;
     if (identity === undefined || previous?.count === next?.count) return [];
     return [{ code: identity.code, path: identity.path, beforeCount: previous?.count ?? 0, afterCount: next?.count ?? 0 }];
-  }) : [];
+  });
+}
+
+export function compareCaseFindings(before: CaseAssessmentInput, after: CaseAssessmentInput) {
+  const { left, right, compatibility } = comparisonContext(before, after);
+  const changes = compatibility.comparable ? findingChanges(left, right) : [];
   return { format: "MandateBoundFindingComparison/v1" as const, ...compatibility,
     beforeAssessedAt: left.assessedAt, afterAssessedAt: right.assessedAt,
     legalEffect: "not-determined" as const, beforeValid: left.valid, afterValid: right.valid,

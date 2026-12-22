@@ -1,6 +1,6 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
-import { collectionRequests, compareAnchorMetadata, coverageChanges, envelopeChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
+import { collectionRequests, compareAnchorMetadata, coverageChanges, envelopeChanges, findingChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
 import { createCaseReport, csvCell } from "./report.js";
 
 function evidenceContext(input: CaseAssessmentInput) {
@@ -273,12 +273,28 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     }
     return [...plan, ...remaining.map(item => task([item]))];
   }
+  // With a common format, any search covering the earliest-ending interval
+  // can move to its end without losing another interval it already covers.
+  // Remove every interval at that instant and repeat on the untouched cases.
+  function minimumSearchPlan(requirements: typeof rows) {
+    const tasks = [];
+    let remaining = requirements;
+    while (remaining.length) {
+      const end = remaining.reduce((first, row) => row.windowEnd < first ? row.windowEnd : first, remaining[0]!.windowEnd);
+      const together = remaining.filter(row => row.windowStart <= end);
+      const { window, mediaTypes } = commonCapture(together);
+      tasks.push({ caseIds: together.map(row => row.caseId), window, mediaTypes });
+      remaining = remaining.filter(row => row.windowStart > end);
+    }
+    return tasks;
+  }
   const bottlenecks = [...grouped.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, requirements]) => {
     const shared = commonCapture(requirements);
     const first = shared.requiresSeparateSearches ? largestSharedSearch(requirements) : null;
     const caseIds = requirements.map(item => item.caseId);
     return { sourceId: requirements[0]?.sourceId, eventClass: requirements[0]?.eventClass,
       caseIds, requirements, commonCapture: shared, largestSharedSearch: first,
+      minimumSearchPlan: shared.mediaTypes.length ? minimumSearchPlan(requirements) : null,
       searchPlan: shared.requiresSeparateSearches ? searchPlan(requirements, first)
         : [{ caseIds, window: shared.window, mediaTypes: shared.mediaTypes }] };
   });
@@ -371,6 +387,8 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
         ? coverageChanges(previous.report, next.report) : null,
       envelopeChanges: previous && next && assessment?.comparable
         ? envelopeChanges(previous.report, next.report) : null,
+      findingChanges: previous && next && assessment?.comparable
+        ? findingChanges(previous.report, next.report) : null,
       contextChanges, assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
