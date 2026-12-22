@@ -815,3 +815,50 @@ test("collection search plan assigns every case once across disjoint groups and 
   assert.deepEqual(plan([b, a]), [first]);
   assert.deepEqual(plan([e]), [last]);
 });
+
+test("common-format windows can use fewer searches than the largest-first plan", async () => {
+  const value = input();
+  const { contractDigest, ...contract } = value.casePack.coverageContract;
+  const instant = h => "2026-07-22T" + String(h).padStart(2, "0") + ":00:00.000Z";
+  function missing(id, start, mediaTypes = ["text/plain"]) {
+    const coverageContract = sdk.sealEvidenceCoverageContract({ ...contract, requirements: [
+      { ...contract.requirements[0], windowStart: instant(start), windowEnd: instant(start + 1), mediaTypes },
+    ] });
+    return { ...repack(value, { coverageContract, protocolEvidence: value.casePack.protocolEvidence.slice(1) }),
+      id, anchors: { ...value.anchors, coverageContractDigest: coverageContract.contractDigest } };
+  }
+  const cases = [9, 10, 10, 11, 11, 12].map((hour, i) => missing(String(i), hour));
+  const { code, body } = await cli("bottlenecks", { cases });
+  assert.equal(code, 3);
+  const group = body.result.bottlenecks[0];
+  assert.equal(group.searchPlan.length, 3);
+  const expected = [10, 12].map((hour, i) => ({
+    caseIds: i ? ["3", "4", "5"] : ["0", "1", "2"],
+    window: { start: instant(hour), end: instant(hour) }, mediaTypes: ["text/plain"],
+  }));
+  assert.deepEqual(group.minimumSearchPlan, expected);
+  const plan = items => sdk.findBatchCollectionBottlenecks(items).bottlenecks[0].minimumSearchPlan;
+  assert.deepEqual(plan([...cases].reverse()), expected);
+  assert.equal(plan([cases[0], missing("csv", 9, ["text/csv"])]), null);
+  assert.equal(plan([cases[0], missing("both", 9, ["text/csv", "text/plain"])]).length, 1);
+});
+
+test("batch findings retain comparable changes and distinguish absent comparisons", async () => {
+  const value = input();
+  const end = value.casePack.coverageContract.validUntil;
+  const at = asOf => ({ ...value, anchors: { ...value.anchors, asOf } });
+  const before = at(new Date(Date.parse(end) - 1).toISOString());
+  const after = at(end);
+  const expected = (await cli("finding-diff", { before, after })).body.result.changes;
+  assert.deepEqual(expected.map(row => row.code), ["MBCP_COVERAGE_EXPIRED", "MBCP_DELEGATION_EXPIRED"]);
+  const pair = (id, value) => ({ ...value, id });
+  const { code, body } = await cli("batch-diff", {
+    before: [pair("changed", before), pair("same", before), pair("removed", before)],
+    after: [pair("same", before), pair("changed", after), pair("added", after)],
+  });
+  assert.equal(code, 5);
+  assert.deepEqual(body.result.cases.map(row => [row.id, row.findingChanges]),
+    [["added", null], ["changed", expected], ["removed", null], ["same", []]]);
+  const other = sdk.compareCaseBatches([pair("a", before)], [pair("a", { ...after, casePack: null })]);
+  assert.equal(other.cases[0].findingChanges, null);
+});

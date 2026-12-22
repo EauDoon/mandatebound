@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Offer a minimum search plan for shared formats and show changes in finding counts for retained cases in batch comparisons.
+
 - Collection bottlenecks group the remaining cases into compatible searches and retain isolated cases with their own filters.
 
 - When collection filters conflict, the operator report identifies the largest group that can still share one search and lists the remaining cases.
