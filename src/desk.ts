@@ -1,5 +1,5 @@
 import type { CasePackStatus, MandateBoundCasePack } from "./casepack.js";
-import { rawSnapshots } from "./operator-review.js";
+import { sha256Bytes } from "./canonical.js";
 import { actionForStatus, triageReport, type CaseAssessmentInput } from "./operator.js";
 import { createCaptureEvents, evidenceContext } from "./evidence-context.js";
 import { describeCaseReport, type CaseReportCoverage } from "./report.js";
@@ -12,6 +12,8 @@ const RULE_REJECTIONS: ReadonlySet<string> = new Set([
 type CaptureEvent = ReturnType<typeof createCaptureEvents>[number];
 
 interface DeskRecord extends CaptureEvent {
+  /** This record on its own. The status of its requirement can differ when other records count toward it. */
+  readonly status: CasePackStatus;
   readonly upstreamValid: boolean;
   readonly referenceId: string;
   readonly expectedDigest: string;
@@ -19,6 +21,23 @@ interface DeskRecord extends CaptureEvent {
   readonly suppliedDigest: string | null;
   readonly suppliedBytes: number | null;
   readonly nativePaths: readonly string[];
+}
+
+/** The verifier reports a repeated or malformed entry as a finding, so here it is only skipped. */
+function suppliedDigests(values: CaseAssessmentInput["anchors"]["rawEvidence"]) {
+  const result = new Map<string, { readonly digest: string; readonly byteLength: number }>();
+  for (const item of Array.isArray(values) ? values as NonNullable<typeof values> : []) {
+    if (!(item?.bytes instanceof Uint8Array) || result.has(item.referenceId)) continue;
+    result.set(item.referenceId, { digest: sha256Bytes(item.bytes), byteLength: item.bytes.byteLength });
+  }
+  return result;
+}
+
+function recordStatus(event: CaptureEvent, upstreamValid: boolean): CasePackStatus {
+  if (event.integrityStatus === "conflicting") return "conflicting";
+  const filter = event.coverageFilter;
+  if (filter !== null && (filter.timing !== "within_window" || !filter.mediaTypeAccepted)) return "missing";
+  return event.integrityStatus === "satisfied" && !upstreamValid ? "missing" : event.integrityStatus;
 }
 
 function matchesSealedBytes(record: DeskRecord): boolean {
@@ -45,7 +64,9 @@ function explainRequirement(
   const wrongType = records.find((item) => item.coverageFilter?.mediaTypeAccepted === false);
   switch (status) {
     case "satisfied":
-      return "Captured inside its window, and the supplied file matches its sealed digest.";
+      return records.every((item) => item.status === "satisfied")
+        ? "Captured inside its window, and the supplied file matches its sealed digest."
+        : "The case holds enough good records here, but another record for it does not count. Each one is listed below.";
     case "conflicting":
       return records.some((item) => item.suppliedDigest !== null && !matchesSealedBytes(item))
         ? "The supplied file does not match the digest sealed in the case. One of them changed after the case was sealed."
@@ -87,7 +108,7 @@ function explainRequirement(
  * reviewer actually supplied. Statuses come from the verifier unchanged.
  */
 export function createCaseDeskView(input: CaseAssessmentInput) {
-  const supplied = new Map(rawSnapshots(input.anchors).map((item) => [item.referenceId, item]));
+  const supplied = suppliedDigests(input.anchors.rawEvidence);
   const context = evidenceContext(input);
   const { report } = context;
   const pack: MandateBoundCasePack | undefined = context.pack;
@@ -98,9 +119,11 @@ export function createCaseDeskView(input: CaseAssessmentInput) {
     const envelope = envelopes.get(event.envelopeId)!;
     const raw = envelope.rawEvidence;
     const actual = supplied.get(raw.reference.referenceId);
+    const upstreamValid = upstream.get(event.envelopeId) ?? false;
     return {
       ...event,
-      upstreamValid: upstream.get(event.envelopeId) ?? false,
+      status: recordStatus(event, upstreamValid),
+      upstreamValid,
       referenceId: raw.reference.referenceId,
       expectedDigest: raw.digest,
       expectedBytes: raw.byteLength,

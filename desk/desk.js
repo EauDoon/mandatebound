@@ -11,6 +11,8 @@
     unknown: "Not checked", unsupported: "Not supported", not_applicable: "Not needed",
     not_assessed: "Not assessed",
   };
+  /** The same words for one record, where "missing" means that it exists but does not count. */
+  const RECORD_RESULT = { ...RESULT, missing: "Does not count" };
   const CHECKS = [
     ["integrity", "Files unchanged since sealing", {
       satisfied: "Every supplied file matches its sealed digest.",
@@ -142,7 +144,9 @@
     const item = { id, title, text, view: null, asOf: null, files: new Map(), pending: null, selected: null, supplied: new Map() };
     const parsed = JSON.parse(text);
     item.originalAsOf = parsed.anchors.asOf;
-    for (const entry of parsed.anchors.rawEvidence ?? []) item.supplied.set(entry.referenceId, entry.bytesBase64);
+    for (const entry of parsed.anchors.rawEvidence ?? []) {
+      if (!item.supplied.has(entry.referenceId)) item.supplied.set(entry.referenceId, entry.bytesBase64);
+    }
     list.push(item);
     return item;
   }
@@ -168,7 +172,7 @@
     for (const [list, id] of [[samples, "sample-cases"], [own, "own-cases"]]) {
       byId(id).replaceChildren(...list.map((item) => h("li", null, h("button", {
         type: "button", key: `case:${item.id}`, "aria-current": item === current ? "true" : false,
-        onclick: () => open(item),
+        disabled: item.view === null, onclick: () => open(item),
       }, mark(item.view === null ? "pending" : worst(item.view)),
       h("span", { class: "name" }, item.title),
       h("span", { class: "state" }, item.view === null ? "Checking" : item.view.headline)))));
@@ -219,14 +223,14 @@
 
   function rowsOf(view) {
     const rows = view.requirements.map((rule) => ({
-      id: rule.requirementId, rule, status: view.rulesAccepted ? rule.status : "not_assessed", title: words(rule.eventClass ?? rule.requirementId),
+      id: `rule:${rule.requirementId}`, rule, status: view.rulesAccepted ? rule.status : "not_assessed", title: words(rule.eventClass ?? rule.requirementId),
       source: rule.sourceId ?? "", explanation: rule.explanation, action: rule.action,
       records: view.records.filter((record) => record.coverageFilter?.requirementId === rule.requirementId),
     }));
     rows.sort((a, b) => (a.rule.windowStart ?? "").localeCompare(b.rule.windowStart ?? "") || a.id.localeCompare(b.id));
     for (const record of view.records) {
       if (record.coverageFilter !== null) continue;
-      rows.push({ id: record.envelopeId, rule: null, status: record.integrityStatus, title: words(record.eventClass),
+      rows.push({ id: `record:${record.envelopeId}`, rule: null, status: record.status, title: words(record.eventClass),
         source: record.sourceId, records: [record], action: null,
         explanation: "The case holds this record, but its evidence rules do not ask for it." });
     }
@@ -234,9 +238,19 @@
   }
 
   /** A record can be present and still miss something it needs, such as a source checkpoint. */
-  function resultOf({ status, rule }) {
+  function resultOf({ status, rule, records }) {
+    if (status === "satisfied" && records.some((record) => record.status !== "satisfied")) return "Met, with a problem";
     return status === "missing" && rule?.matchedEnvelopes > 0 ? "Incomplete" : RESULT[status];
   }
+
+  /** A square shows its own record. It takes the row's status only when the fault lies outside every record. */
+  function markOf(row, record) {
+    if (record.status === "conflicting") return record.status;
+    if (row.status === "not_assessed") return row.status;
+    return row.records.every((item) => item.status === "satisfied") ? row.status : record.status;
+  }
+
+  const needsReview = (row) => row.status !== "satisfied" || row.records.some((record) => record.status !== "satisfied");
 
   function timeScale(rows) {
     const times = rows.flatMap((row) => [
@@ -278,7 +292,7 @@
     }
     if (row.records.length === 0) track.append(place(mark(row.status, "mark at"), left));
     for (const record of row.records) {
-      track.append(place(mark(row.status, "mark at"), scale.position(Date.parse(record.capturedAt))));
+      track.append(place(mark(markOf(row, record), "mark at"), scale.position(Date.parse(record.capturedAt))));
     }
     return track;
   }
@@ -298,7 +312,7 @@
         onclick: () => { item.selected = row.id; draw(); },
       }, h("span", { class: "what" }, row.title, h("span", { class: "from" }, row.source)),
       drawTrack(row, scale),
-      h("span", { class: `result tone-${row.status}` }, resultOf(row)))),
+      h("span", { class: `result tone-${row.status === "satisfied" && needsReview(row) ? "missing" : row.status}` }, resultOf(row)))),
       h("p", { class: "key" },
         scale === null ? "" : `The shaded band is when each record had to be captured. The square is when it was. ${
           sameDay ? `Times are UTC on ${day(scale.low)}.` : "Times are UTC."}`,
@@ -396,6 +410,7 @@
           const differs = record.suppliedDigest !== null && record.suppliedDigest !== record.expectedDigest;
           return h("dl", { class: "facts" },
             row.records.length > 1 ? fact("Record", record.envelopeId) : null,
+            row.records.length > 1 ? fact("Result", RECORD_RESULT[record.status], `tone-${record.status}`) : null,
             fact("Captured", moment(record.capturedAt) + (record.afterAssessment ? ", after the review date" : "")),
             fact("Size", record.suppliedBytes === null || record.suppliedBytes === record.expectedBytes
               ? `${record.expectedBytes.toLocaleString("en")} bytes`
@@ -489,7 +504,7 @@
     const { report } = view;
     const rows = rowsOf(view);
     const selected = rows.find((row) => row.id === item.selected)
-      ?? rows.find((row) => row.status !== "satisfied") ?? rows[0];
+      ?? rows.find(needsReview) ?? rows[0];
     if (selected !== undefined) item.selected = selected.id;
     drawRail();
     byId("case").replaceChildren(
@@ -583,12 +598,15 @@
         addCase(samples, { id: name, title, text: JSON.stringify(sample) }).summary = summary;
       }
       drawRail();
+      const wanted = samples.find((item) => `#${item.id}` === location.hash)
+        ?? samples.find((item) => item.id === "altered-checkout") ?? samples[0];
+      wanted.view = await assess(wanted);
+      open(wanted);
       for (const item of samples) {
+        if (item.view !== null) continue;
         item.view = await assess(item);
         drawRail();
       }
-      const wanted = samples.find((item) => `#${item.id}` === location.hash);
-      open(wanted ?? samples.find((item) => item.id === "altered-checkout") ?? samples[0]);
     } catch (error) {
       say(error.message);
       byId("loading").replaceChildren(h("p", null, error.message));
