@@ -129,7 +129,8 @@ h1 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); line-height: 1.15; letter-spacing
 .facts dd { overflow-wrap: anywhere; }
 .digest.differs { color: var(--bad); }
 .bytes-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
-.bytes-head h3 { font-size: 1rem; }
+.bytes-head h3 { font-size: 1rem; overflow-wrap: anywhere; }
+.supplied + .supplied { margin-top: 1.5rem; }
 pre.bytes { padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--page); overflow: auto; max-height: 20rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 pre.bytes mark { background: var(--bad); color: var(--surface); border-radius: .125rem; padding: 0 .1875rem; }
 .hint { margin-top: .75rem; color: var(--muted); font-size: .875rem; max-width: 60ch; }
