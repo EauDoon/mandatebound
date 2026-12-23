@@ -62,7 +62,7 @@ import {
   createCaseReport, renderCaseReportHtml, renderCaseReportMarkdown,
   renderCaseCoverageCsv, renderCaseFindingsCsv, renderCaseEnvelopesCsv,
 } from "./report.js";
-import { assessCases, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, isCaseAssessmentId, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
+import { assessCases, budgetCaseReviews, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, isCaseAssessmentId, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
 import { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice } from "./register-choice.js";
 import { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknowledgment } from "./evidence-change-review.js";
@@ -162,6 +162,7 @@ const VALUE_OPTIONS = new Set([
   "--expected-pack-digest",
   "--category",
   "--expected-receipt-digest",
+  "--task-budget",
   "--max-searches",
 ]);
 const FLAG_OPTIONS = new Set(["--help", "--version", "--collection"]);
@@ -1204,6 +1205,7 @@ export async function runCli(
         const invocation = requireSubcommandInput(args, OPERATOR_ACTIONS);
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "dossier" ? ["input", "collection"]
+          : invocation.action === "queue" ? ["input", "task-budget"]
           : invocation.action === "bottlenecks" ? ["input", "max-searches"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, ["queue", "bottlenecks"].includes(invocation.action) ? ["json", "csv"] : ["json"]);
@@ -1412,9 +1414,15 @@ export async function runCli(
           }
           const cases = decodeNamedCases(input["cases"], "cases");
           if (invocation.action === "queue") {
+            const budget = args.options["task-budget"];
+            if (budget !== undefined && (format !== "json" || typeof budget !== "string" || !/^(0|[1-9][0-9]*)$/.test(budget)
+              || !Number.isSafeInteger(Number(budget)))) {
+              throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Use --task-budget with a nonnegative integer and JSON output.");
+            }
             const queue = createCaseReviewQueue(cases);
             if (format === "csv") stdout.write(renderCaseReviewQueueCsv(queue));
-            else writeJson(stdout, { ok: queue.valid, result: queue });
+            else writeJson(stdout, { ok: queue.valid, result: budget === undefined ? queue
+              : { ...queue, taskBudget: budgetCaseReviews(queue, Number(budget)) } });
             return queue.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
           }
           if (invocation.action === "dossier") {
