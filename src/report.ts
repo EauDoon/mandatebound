@@ -5,6 +5,7 @@ import type {
 } from "./casepack.js";
 import { verifyMandateBoundCasePack } from "./casepack.js";
 import type { Sha256Digest } from "./domain.js";
+import { REPORT_STYLE } from "./report-style.js";
 import { csvCell, markdownText } from "./text-export.js";
 
 export { csvCell };
@@ -106,6 +107,33 @@ export function createCaseReport(
   };
 }
 
+function count(total: number, one: string, many: string): string {
+  return total === 1 ? `One ${one}` : `${total} ${many}`;
+}
+
+/** The first cause a reviewer has to act on. It restates verifier results and adds no judgment. */
+export function describeCaseReport(report: MandateBoundCaseReport): string {
+  if (report.valid) return "The evidence holds together.";
+  if (report.casePackDigest === undefined) return "This case file could not be verified.";
+  const codes = new Set(report.findings.map((item) => item.code));
+  if (codes.has("MBCP_ANCHOR_INVALID")) return "The reviewer's own reference values could not be read.";
+  if (codes.has("MBCP_COVERAGE_PIN_MISMATCH")) return "The case's evidence rules are not the ones the reviewer expects.";
+  if (codes.has("MBCP_COVERAGE_EXPIRED")) return "The case's evidence rules were not in force on the review date.";
+  const total = (status: CasePackStatus): number => report.coverage.filter((item) => item.status === status).length;
+  const conflicting = total("conflicting");
+  const missing = total("missing");
+  const unknown = total("unknown") + total("unsupported");
+  if (conflicting > 0) return `${count(conflicting, "record does", "records do")} not match what was sealed.`;
+  if (missing > 0) return `${count(missing, "required record is", "required records are")} missing.`;
+  if (unknown > 0) return `${count(unknown, "record", "records")} cannot be checked yet.`;
+  if (report.status.integrity === "conflicting") return "Some supplied evidence does not match what was sealed.";
+  if (report.status.delegation !== "satisfied") return "The agent's authority was not current on the review date.";
+  if (report.status.externalTrust !== "satisfied" && report.status.externalTrust !== "not_applicable") {
+    return "The external trust snapshot was not accepted.";
+  }
+  return "This case needs review.";
+}
+
 function escapeHtml(value: unknown): string {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -116,7 +144,7 @@ function escapeHtml(value: unknown): string {
 }
 
 function statusCell(status: string): string {
-  return `<span class="status status-${escapeHtml(status)}">${escapeHtml(status)}</span>`;
+  return `<span class="status status-${escapeHtml(status)}">${escapeHtml(status.replaceAll("_", " "))}</span>`;
 }
 
 function emptyCoverageMessage(report: MandateBoundCaseReport): string {
@@ -125,9 +153,24 @@ function emptyCoverageMessage(report: MandateBoundCaseReport): string {
     : "No coverage results were returned. An invalid assessment cannot establish that no requirements apply.";
 }
 
+function reviewCount(report: MandateBoundCaseReport): string {
+  const total = report.coverage.filter((item) => item.status !== "satisfied" && item.status !== "not_applicable").length;
+  return total === 1 ? "1 coverage requirement needs review" : `${total} coverage requirements need review`;
+}
+
+const AREA_LABELS: Readonly<Record<string, string>> = {
+  integrity: "Files unchanged since sealing",
+  coverage: "Required records present",
+  sourceTruth: "Whether the sources told the truth",
+  upstreamValidity: "Checks made at the source",
+  evidenceEligibility: "Usable as evidence",
+  externalTrust: "External trust list",
+  delegation: "Agent's authority",
+};
+
 export function renderCaseReportHtml(report: MandateBoundCaseReport): string {
   const statusRows = Object.entries(report.status)
-    .map(([name, value]) => `<tr><th scope="row">${escapeHtml(name)}</th><td>${statusCell(value)}</td></tr>`)
+    .map(([name, value]) => `<tr><th scope="row">${escapeHtml(AREA_LABELS[name] ?? name)}</th><td>${statusCell(value)}</td></tr>`)
     .join("");
   const coverageRows = report.coverage.length === 0
     ? `<tr><td colspan="3">${emptyCoverageMessage(report)}</td></tr>`
@@ -152,37 +195,24 @@ export function renderCaseReportHtml(report: MandateBoundCaseReport): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>MandateBound case report: ${escapeHtml(titleId)}</title>
-<style>
-:root{color-scheme:light dark;font-family:ui-sans-serif,system-ui,sans-serif}
-body{max-width:70rem;margin:0 auto;padding:2rem;line-height:1.5}
-*{box-sizing:border-box}a{color:inherit;text-underline-offset:.2em}:focus-visible{outline:3px solid #1675dc;outline-offset:4px}
-.skip{position:absolute;top:-5rem}.skip:focus{top:0;background:Canvas;padding:1rem}
-nav{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}.summary{display:flex;gap:1rem;flex-wrap:wrap;padding:1rem;background:#1675dc12}
-.table-scroll{overflow-x:auto}.table-scroll table{min-width:36rem}caption{text-align:left;font-weight:650;padding:.5rem 0}
-h1,h2{line-height:1.2}table{width:100%;border-collapse:collapse;margin:1rem 0 2rem}
-th,td{border:1px solid #8888;padding:.55rem;text-align:left;vertical-align:top}
-code{overflow-wrap:anywhere}.meta{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem}
-.status{font-weight:650}.boundary{border-left:.3rem solid #b36b00;padding:.75rem 1rem;background:#b36b0018}
-td,th,li,h1{overflow-wrap:anywhere}.meta{min-width:0}.meta>*{min-width:0}
-@media(max-width:40rem){body{padding:1rem}.meta{grid-template-columns:1fr}h1{font-size:1.6rem}}
-@media print{body{max-width:none;padding:0;color:#000;background:#fff}nav,.skip{display:none}thead{display:table-header-group}tr{break-inside:avoid}.table-scroll{overflow:visible}.table-scroll table{min-width:0}.boundary{border-color:#555}a{text-decoration:none}}
-</style>
+<style>${REPORT_STYLE}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to report</a>
 <header>
-<p>MandateBoundCaseReport/v1</p>
-<h1>Case report: ${escapeHtml(titleId)}</h1>
+<h1>${escapeHtml(describeCaseReport(report))}</h1>
 <div class="meta">
+<strong>Case</strong><span>${escapeHtml(titleId)}</span>
 <strong>CasePack digest</strong><code>${escapeHtml(report.casePackDigest ?? "unavailable")}</code>
 <strong>Assessed at</strong><time>${escapeHtml(report.assessedAt)}</time>
 <strong>Verification</strong><span>${report.valid ? "valid" : "not valid"}</span>
+<strong>Format</strong><span>MandateBoundCaseReport/v1</span>
 </div>
 <p class="boundary">This report is policy-relative decision support. Global completeness is not established and legal effect is not determined.</p>
 <div class="summary" aria-label="Report summary">
-<strong>${report.valid ? "Verification passed" : "Review required"}</strong>
-<span>${report.coverage.length === 0 ? emptyCoverageMessage(report) : `${report.coverage.filter((item) => item.status !== "satisfied" && item.status !== "not_applicable").length} coverage requirements need review`}</span>
-<span>${report.findings.length} verifier findings</span>
+<strong class="status status-${report.valid ? "satisfied" : "conflicting"}">${report.valid ? "Verification passed" : "Review required"}</strong>
+<span>${report.coverage.length === 0 ? emptyCoverageMessage(report) : reviewCount(report)}</span>
+<span>${report.findings.length} verifier ${report.findings.length === 1 ? "finding" : "findings"}</span>
 </div>
 <nav aria-label="Report sections"><a href="#assurance">Assurance</a><a href="#native-bundle">Native bundle</a><a href="#coverage">Coverage</a><a href="#evidence">Evidence</a><a href="#findings">Findings</a></nav>
 </header>

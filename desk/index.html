@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Evidence desk, MandateBound</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='%230b7a55'/%3E%3Crect x='5' y='5' width='6' height='6' rx='1' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the case</a>
+<header class="top">
+  <p class="brand"><strong>MandateBound</strong> <span>Evidence desk</span></p>
+  <p class="where" id="where"></p>
+</header>
+<div class="shell">
+  <nav class="rail" aria-label="Cases">
+    <div id="own" hidden>
+      <h2>Your files</h2>
+      <ul class="cases" id="own-cases"></ul>
+    </div>
+    <h2>Sample purchases</h2>
+    <ul class="cases" id="sample-cases"></ul>
+    <div class="open" id="open">
+      <label class="button" for="file">Open a case file</label>
+      <input class="file" id="file" type="file" accept=".json,application/json" multiple>
+      <p>Or drop one anywhere on this page. It is a JSON file with a <code>casePack</code> and its <code>anchors</code>.</p>
+    </div>
+  </nav>
+  <main id="main" tabindex="-1" aria-busy="true">
+    <p class="notice" id="notice" role="alert" hidden></p>
+    <div class="skeleton" id="loading"><span></span><span></span><span></span><p>Checking the sample cases</p></div>
+    <div id="case" hidden></div>
+    <noscript><p>The evidence desk needs JavaScript. The same checks run in a terminal with <code>mandatebound case-report</code>.</p></noscript>
+  </main>
+</div>
+<p class="sr" id="announce" role="status"></p>
+<script src="/desk.js" defer></script>
+</body>
+</html>

@@ -1,21 +1,8 @@
 import type { MandateBoundCasePack } from "./casepack.js";
 import { assessCases, compareAssessmentReports, type CaseAssessmentInput, type NamedCaseAssessment } from "./operator.js";
 import { collectionRequests, compareAnchorMetadata, coverageChanges, envelopeChanges, findingChanges, inventoryFromReport, rawSnapshots } from "./operator-review.js";
-import { createCaseReport, csvCell } from "./report.js";
-
-function evidenceContext(input: CaseAssessmentInput) {
-  const asOf = typeof input.anchors.asOf === "string" ? input.anchors.asOf : null;
-  const report = createCaseReport(input.casePack, asOf === null ? { ...input.anchors, asOf: "" } : input.anchors);
-  const parsedTime = asOf === null ? Number.NaN : Date.parse(asOf);
-  const assessmentMillis = asOf !== null && Number.isFinite(parsedTime) && asOf.length === 24
-    && new Date(parsedTime).toISOString() === asOf
-    ? parsedTime : null;
-  const pack = report.casePackDigest === undefined ? undefined : input.casePack as MandateBoundCasePack;
-  const boundary = { valid: report.valid, casePackDigest: report.casePackDigest ?? null,
-    assessedAt: asOf, legalEffect: "not-determined" as const,
-    sourceTruth: "unknown" as const, globalCompleteness: "not-established" as const };
-  return { report, pack, boundary, assessmentMillis };
-}
+import { createCaptureEvents, evidenceContext } from "./evidence-context.js";
+import { csvCell } from "./report.js";
 
 /** Group requests by reference ID without retrieving or exposing evidence bodies or locations. */
 export function planCaseCollection(input: CaseAssessmentInput) {
@@ -68,30 +55,9 @@ export function summarizeCaseSources(input: CaseAssessmentInput) {
 
 /** Capture time is a supplied assertion, not proof of event order or settlement. */
 export function createCaseCaptureTimeline(input: CaseAssessmentInput) {
-  const { pack, report, boundary, assessmentMillis } = evidenceContext(input);
-  const verified = new Map(report.envelopes.map((item) => [item.envelopeId, item]));
-  // Coverage contracts declare at most one requirement for each source and event class.
-  const requirements = new Map(pack?.coverageContract.requirements.map((row) => [`${row.sourceId}\0${row.eventClass}`, row]));
-  const events = (pack?.protocolEvidence ?? []).map((item) => {
-    const captured = Date.parse(item.capturedAt);
-    const rule = requirements.get(`${item.sourceId}\0${item.eventClass}`);
-    const early = rule ? Date.parse(rule.windowStart) - captured : 0;
-    const late = rule ? captured - Date.parse(rule.windowEnd) : 0;
-    const timing = early > 0 ? "before_window" as const : late > 0 ? "after_window" as const : "within_window" as const;
-    const coverageFilter = rule ? { requirementId: rule.requirementId, timing,
-      outsideByMilliseconds: Math.max(0, early, late), mediaTypeAccepted: rule.mediaTypes.includes(item.mediaType) } : null;
-    return { envelopeId: item.envelopeId, sourceId: item.sourceId, eventClass: item.eventClass,
-      capturedAt: item.capturedAt, afterAssessment: assessmentMillis === null ? null : captured > assessmentMillis,
-      mediaType: item.mediaType, coverageFilter,
-      evidenceEligible: verified.get(item.envelopeId)?.evidenceEligible === true,
-      integrityStatus: verified.get(item.envelopeId)?.integrityStatus ?? "unknown",
-    };
-  }).sort((a, b) => {
-    // Validated captures use fixed-width UTC timestamps with milliseconds.
-    if (a.capturedAt !== b.capturedAt) return a.capturedAt < b.capturedAt ? -1 : 1;
-    return a.envelopeId < b.envelopeId ? -1 : a.envelopeId > b.envelopeId ? 1 : 0;
-  });
-  return { format: "MandateBoundCaptureTimeline/v1" as const, ...boundary, events,
+  const context = evidenceContext(input);
+  const { report, boundary } = context;
+  return { format: "MandateBoundCaptureTimeline/v1" as const, ...boundary, events: createCaptureEvents(context),
     findings: report.findings.map(({ code, path }) => ({ code, path })),
     note: "Times are supplied capture metadata; ordering does not establish causation or actual event time." };
 }

@@ -84,6 +84,7 @@
   },
   "files": [
     "dist",
+    "desk",
     "schemas",
     "conformance",
     "rulebooks",
@@ -101,6 +102,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "desk": "npm run build && node dist/cli.js desk",
+    "desk:demo": "npm run build && node scripts/build-demo.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node scripts/lint.mjs",
     "licenses": "node scripts/check-licenses.mjs",
