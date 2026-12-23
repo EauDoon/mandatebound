@@ -83,6 +83,7 @@ export interface ApiLimits {
   readonly maxCasePackBodyBytes: number;
   readonly maxCasePackJsonDepth: number;
   readonly maxCasePackJsonNodes: number;
+  readonly maxCasePackJsonStringBytes: number;
   readonly maxConcurrentRequests: number;
   readonly maxJsonDepth: number;
   readonly maxJsonNodes: number;
@@ -100,6 +101,7 @@ export const DEFAULT_API_LIMITS: ApiLimits = Object.freeze({
   maxCasePackBodyBytes: CASEPACK_INPUT_LIMITS.maxBytes,
   maxCasePackJsonDepth: CASEPACK_INPUT_LIMITS.maxDepth,
   maxCasePackJsonNodes: CASEPACK_INPUT_LIMITS.maxNodes,
+  maxCasePackJsonStringBytes: CASEPACK_INPUT_LIMITS.maxBytes,
   maxConcurrentRequests: 16,
   maxJsonDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
   maxJsonNodes: DEFAULT_STRICT_JSON_LIMITS.maxNodes,
@@ -221,6 +223,10 @@ function resolveLimits(overrides: Partial<ApiLimits> | undefined): ApiLimits {
       overrides?.maxJsonStringBytes ?? merged.maxBodyBytes,
       merged.maxBodyBytes,
     ),
+    maxCasePackJsonStringBytes: Math.min(
+      overrides?.maxCasePackJsonStringBytes ?? overrides?.maxJsonStringBytes ?? merged.maxCasePackBodyBytes,
+      merged.maxCasePackBodyBytes,
+    ),
   };
   for (const [name, value] of Object.entries(limits)) {
     if (!Number.isSafeInteger(value) || value < 1) {
@@ -298,9 +304,10 @@ export function isLoopbackAddress(host: string): boolean {
   return mapped !== undefined && isIpv4Loopback(mapped);
 }
 
-function hostHeaderFor(host: string, port: number): string {
-  const displayHost = isIP(host) === 6 ? `[${host.toLowerCase()}]` : host.toLowerCase();
-  return `${displayHost}:${port}`;
+export function hostHeaderFor(host: string, port: number): string {
+  const displayHost = isIP(host) === 6 ? `[${host}]` : host;
+  // Clients send the URL form: no default port, and one spelling of each IPv6 address.
+  return new URL(`http://${displayHost}:${port}`).host;
 }
 
 export interface LocalRequestBoundaryFailure {
@@ -539,7 +546,7 @@ async function readCasePack(request: IncomingMessage, limits: ApiLimits): Promis
   const value = await readJsonBody(request, {
     ...limits,
     maxBodyBytes: limits.maxCasePackBodyBytes,
-    maxJsonStringBytes: limits.maxCasePackBodyBytes,
+    maxJsonStringBytes: limits.maxCasePackJsonStringBytes,
     maxJsonDepth: limits.maxCasePackJsonDepth,
     maxJsonNodes: limits.maxCasePackJsonNodes,
   });
@@ -806,9 +813,7 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
     const value = server.address();
     if (value === null || typeof value === "string") return undefined;
     const address = value as AddressInfo;
-    const isIpv6 = address.family === "IPv6" || (address.family as unknown) === 6;
-    const displayHost = isIpv6 ? `[${address.address}]` : address.address;
-    return { host: address.address, port: address.port, url: `http://${displayHost}:${address.port}` };
+    return { host: address.address, port: address.port, url: `http://${hostHeaderFor(address.address, address.port)}` };
   }
 
   function setBoundary(address: ApiAddress): void {

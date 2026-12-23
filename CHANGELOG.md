@@ -16,7 +16,7 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 - `--format text` gives `case-report`, `simulate`, `desk` and `help` a plain-language view. On an interactive terminal, `help` and a bare `mandatebound` use it. Output through a pipe stays JSON.
 
-- The reference API adds `POST /v1/casepacks/assess` and `POST /v1/casepacks/report`. Their size, depth and node limits follow `case-report`; a host that lowered the general limits keeps those on the new routes. The library exports `createCaseDeskView`, the sample builders and the CasePack input decoder.
+- The reference API adds `POST /v1/casepacks/assess` and `POST /v1/casepacks/report`. Their size, depth, node and string limits follow `case-report`; a host that lowered the general limits keeps those on the new routes. The library exports `createCaseDeskView`, the sample builders and the CasePack input decoder.
 
 - The UCP adapter pins UCP 2026-08-25 as a second release, chosen by the caller with `ucpVersion`. The default stays 2026-04-08. The TypeScript types of `profileId` and `ucpVersion` in the UCP profile and request results now cover both releases.
 

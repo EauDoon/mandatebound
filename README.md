@@ -30,7 +30,8 @@ The same check works in a terminal:
 ```bash
 git clone https://github.com/EauDoon/mandatebound.git
 cd mandatebound
-npm ci
+npm ci --ignore-scripts
+npm run build
 node dist/cli.js sample altered-checkout > case.json
 node dist/cli.js case-report case.json --format text
 ```

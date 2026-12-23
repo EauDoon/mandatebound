@@ -240,7 +240,8 @@
   /** A record can be present and still miss something it needs, such as a source checkpoint. */
   function resultOf({ status, rule, records }) {
     if (status === "satisfied" && records.some((record) => record.status !== "satisfied")) return "Met, with a problem";
-    return status === "missing" && rule?.matchedEnvelopes > 0 ? "Incomplete" : RESULT[status];
+    if (rule === null) return RECORD_RESULT[status];
+    return status === "missing" && rule.matchedEnvelopes > 0 ? "Incomplete" : RESULT[status];
   }
 
   /** A square shows its own record. It takes the row's status only when the fault lies outside every record. */
