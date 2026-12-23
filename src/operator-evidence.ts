@@ -306,6 +306,25 @@ export function findBatchCollectionBottlenecks(inputs: readonly NamedCaseAssessm
     note: "Groups coordinate collection only. Each requirement keeps its case and coverage contract; source IDs are caller-scoped." };
 }
 
+/** Prioritize the largest disjoint requirement groups within the existing search plans. */
+export function budgetCollectionSearches(report: ReturnType<typeof findBatchCollectionBottlenecks>, limit: number) {
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("Expected a nonnegative search limit.");
+  const searches = report.bottlenecks.flatMap(group =>
+    (group.minimumSearchPlan ?? group.searchPlan).map(task => ({
+      sourceId: group.sourceId, eventClass: group.eventClass, ...task,
+    })));
+  // Stable ties retain source, event and plan order. Every listed requirement
+  // occurs once, so addition counts requirements even for cases in multiple groups.
+  searches.sort((a, b) => b.caseIds.length - a.caseIds.length);
+  const selected = searches.slice(0, limit);
+  const pending = new Set(searches.slice(limit).flatMap(task => task.caseIds));
+  const covered = new Set(selected.flatMap(task => task.caseIds));
+  return { limit, selected, remainingSearches: searches.length - selected.length,
+    plannedRequirements: selected.reduce((sum, task) => sum + task.caseIds.length, 0),
+    allListedRequirementsPlanned: [...covered].filter(id => !pending.has(id)).sort(),
+    remainingCaseIds: [...pending].sort() };
+}
+
 /** Keep collection windows attached to individual requirements even when source labels coincide. */
 export function renderCollectionBottlenecksCsv(report: ReturnType<typeof findBatchCollectionBottlenecks>): string {
   const cases = new Map(report.cases.map((item) => [item.id, item]));

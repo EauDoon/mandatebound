@@ -26,9 +26,9 @@ function jsonInput(value) {
       ? { referenceId: item.referenceId, bytesBase64: Buffer.from(item.bytes.data).toString("base64") } : item);
 }
 
-async function cli(action, value) {
+async function cli(action, value, ...options) {
   let output = "";
-  const code = await runCli(["operator", action], { stdin: Readable.from([JSON.stringify(jsonInput(value))]),
+  const code = await runCli(["operator", action, ...options], { stdin: Readable.from([JSON.stringify(jsonInput(value))]),
     stdout: new Writable({ write(chunk, _encoding, next) { output += chunk; next(); } }),
     stderr: new Writable({ write(_chunk, _encoding, next) { next(); } }) });
   return { code, body: JSON.parse(output) };
@@ -861,4 +861,42 @@ test("batch findings retain comparable changes and distinguish absent comparison
     [["added", null], ["changed", expected], ["removed", null], ["same", []]]);
   const other = sdk.compareCaseBatches([pair("a", before)], [pair("a", { ...after, casePack: null })]);
   assert.equal(other.cases[0].findingChanges, null);
+});
+
+test("collection worksheet retains every consumer without changing the dossier or supplying evidence", async () => {
+  const value = input();
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const [alpha] = value.anchors.rawEvidence;
+  const cases = [named("a", value.anchors.rawEvidence), named("b", []), named("c", [alpha]),
+    named("d", [alpha, { referenceId: "raw.beta", bytes: new Uint8Array([1]) }])];
+  const plain = await cli("dossier", { cases });
+  const { code, body } = await cli("dossier", { cases: [...cases].reverse() }, "--collection");
+  assert.equal(code, 3);
+  const { collection, ...rest } = body.result;
+  assert.deepEqual(rest, plain.body.result);
+  assert.equal(collection.length, 2);
+  const beta = collection.find(row => row.missing.length === 2);
+  assert.deepEqual(beta.missing.map(row => row.caseId), ["b", "c"]);
+  assert.deepEqual(beta.matching.map(row => row.caseId), ["a"]);
+  assert.deepEqual(beta.mismatched.map(row => row.caseId), ["d"]);
+  assert.ok(!JSON.stringify(collection).includes("bytesBase64"));
+  assert.deepEqual((await cli("dossier", { cases: [cases[0]] }, "--collection")).body.result.collection, []);
+});
+
+test("search limit prioritizes shared work and leaves other case requirements visible", async () => {
+  const value = input();
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const cases = [named("a", value.anchors.rawEvidence), named("b", []), named("c", value.anchors.rawEvidence.slice(0, 1))];
+  const limited = (...opts) => cli("bottlenecks", { cases }, "--max-searches", ...opts);
+  const { code, body } = await limited("1");
+  assert.equal(code, 3);
+  const budget = body.result.searchBudget;
+  assert.equal(budget.plannedRequirements, 2);
+  assert.equal(budget.selected[0].sourceId, "source.beta");
+  assert.deepEqual(budget.allListedRequirementsPlanned, ["c"]);
+  assert.deepEqual(budget.remainingCaseIds, ["b"]);
+  assert.deepEqual((await limited("0")).body.result.searchBudget.remainingCaseIds, ["b", "c"]);
+  assert.deepEqual((await limited("3")).body.result.searchBudget.allListedRequirementsPlanned, ["b", "c"]);
+  for (const args of [["-1"], ["1.5"], ["1", "--format", "csv"]]) assert.equal((await limited(...args)).code, 2);
+  assert.throws(() => sdk.budgetCollectionSearches(body.result, -1), /nonnegative/);
 });
