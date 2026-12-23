@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Group missing evidence by content and plan collection work under a search limit.
+
 - Offer a minimum search plan for shared formats and show changes in finding counts for retained cases in batch comparisons.
 
 - Collection bottlenecks group the remaining cases into compatible searches and retain isolated cases with their own filters.
