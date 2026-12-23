@@ -1,7 +1,7 @@
 export * from "./appeals.js";
 export {
   type CaseAssessmentInput, type NamedCaseAssessment, type CaseTriageItem, MAX_ASSESSMENT_CASES, OperatorInputError,
-  assessCases, compareCaseAssessments, createCaseReviewQueue, createEvidenceChecklist, renderCaseReviewQueueCsv, triageCase,
+  assessCases, budgetCaseReviews, compareCaseAssessments, createCaseReviewQueue, createEvidenceChecklist, renderCaseReviewQueueCsv, triageCase,
 } from "./operator.js";
 export {
   compareCaseAnchorContext, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, createAssessmentReceipt,

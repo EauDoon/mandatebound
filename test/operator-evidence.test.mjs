@@ -900,3 +900,57 @@ test("search limit prioritizes shared work and leaves other case requirements vi
   for (const args of [["-1"], ["1.5"], ["1", "--format", "csv"]]) assert.equal((await limited(...args)).code, 2);
   assert.throws(() => sdk.budgetCollectionSearches(body.result, -1), /nonnegative/);
 });
+
+test("the task budget reserves whole reviews in priority order without changing the queue", async () => {
+  const value = input();
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const cases = [named("c", value.anchors.rawEvidence.slice(0, 1)), named("a", value.anchors.rawEvidence), named("b", [])];
+  const limited = (...opts) => cli("queue", { cases }, "--task-budget", ...opts);
+  const { code, body } = await limited("5");
+  assert.equal(code, 3);
+  const { taskBudget, ...queue } = body.result;
+  assert.deepEqual(queue, (await cli("queue", { cases })).body.result);
+  assert.deepEqual(taskBudget.selected.map(row => [row.id, row.tasks]), [["b", 5]]);
+  assert.deepEqual(taskBudget.deferred.map(row => [row.id, row.tasks]), [["c", 4]]);
+  assert.equal(taskBudget.additionalTasksForNext, 4);
+  const small = (await limited("4")).body.result.taskBudget;
+  assert.deepEqual(small.selected, []);
+  assert.equal(small.additionalTasksForNext, 1);
+  assert.equal((await limited("0")).body.result.taskBudget.plannedTasks, 0);
+  const full = (await limited("10")).body.result.taskBudget;
+  assert.equal(full.plannedTasks, 9);
+  assert.equal(full.remaining, 1);
+  assert.equal(full.additionalTasksForNext, 0);
+  for (const args of [["-1"], ["1.5"], ["9007199254740992"], ["1", "--format", "csv"]]) {
+    assert.equal((await limited(...args)).code, 2);
+  }
+  assert.throws(() => sdk.budgetCaseReviews(queue, -1), /nonnegative/);
+  const unassessed = { ...queue.cases[0], needsReview: true, valid: false, assuranceTasks: [], requirements: [] };
+  assert.equal(sdk.budgetCaseReviews({ ...queue, cases: [unassessed] }, 1).plannedTasks, 1);
+});
+
+test("retained cases identify changed raw references without disclosing evidence bodies", async () => {
+  const value = input();
+  const [alpha, beta] = value.anchors.rawEvidence;
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const changed = { ...alpha, bytes: Uint8Array.from(alpha.bytes, byte => byte ^ 1) };
+  const before = [named("both", [beta, alpha]), named("same", [alpha, beta]), named("out", [alpha])];
+  const after = [named("same", [beta, alpha]), named("in", [alpha]), named("both", [changed])];
+  const { body } = await cli("batch-diff", { before, after });
+  const [both, incoming, outgoing, same] = body.result.cases;
+  assert.deepEqual(both.rawEvidenceChanges.map(row => [row.referenceId, row.change]),
+    [[alpha.referenceId, "replaced"], [beta.referenceId, "removed"]]);
+  const [replacement, removal] = both.rawEvidenceChanges;
+  assert.equal(replacement.before.byteLength, replacement.after.byteLength);
+  assert.notEqual(replacement.before.digest, replacement.after.digest);
+  assert.equal(removal.after, null);
+  assert.equal(incoming.rawEvidenceChanges, null);
+  assert.equal(outgoing.rawEvidenceChanges, null);
+  assert.deepEqual(same.rawEvidenceChanges, []);
+  assert.ok(!JSON.stringify(both.rawEvidenceChanges).includes("bytesBase64"));
+  const [reverse] = sdk.compareCaseBatches(after, before).cases;
+  assert.equal(reverse.rawEvidenceChanges[1].change, "added");
+  assert.deepEqual(reverse.rawEvidenceChanges[1].after, removal.before);
+  const [invalid] = sdk.compareCaseBatches([before[0]], [{ ...before[0], casePack: null }]).cases;
+  assert.equal(invalid.rawEvidenceChanges, null);
+});
