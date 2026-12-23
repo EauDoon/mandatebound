@@ -160,6 +160,8 @@ test("published OpenAPI contract includes every route, Problem Details, and the 
       "/v1/appeals",
       "/v1/appeals/{id}",
       "/v1/appeals/{id}/events",
+      "/v1/casepacks/assess",
+      "/v1/casepacks/report",
       "/v1/decisions/{id}",
       "/v1/evaluations",
       "/v1/simulations",
@@ -954,7 +956,7 @@ test("the served OpenAPI document and the router agree in both directions", asyn
         new Set(HTTP_METHODS.filter((method) => operations[method.toLowerCase()] !== undefined)),
       ]),
     );
-    assert.equal(documented.size, 10);
+    assert.equal(documented.size, 12);
 
     for (const [template, methods] of documented) {
       const concrete = CONCRETE(template);

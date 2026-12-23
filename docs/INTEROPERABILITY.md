@@ -10,6 +10,15 @@ The native proof profile is intentionally local and domain-separated. A future a
 
 MandateBound v1.1 implements one bounded import target: the [UCP 2026-04-08](https://ucp.dev/2026-04-08/specification/overview/) REST profile with the AP2 Mandates Extension. The adapter pins profile bytes and their caller-owned digest, accepts only the REST shopping service and exact capability version, and preserves request bytes needed for later verification.
 
+The adapter also pins [UCP 2026-08-25](https://github.com/Universal-Commerce-Protocol/ucp/releases/tag/v2026-08-25). That release renamed the AP2 extension from `dev.ucp.shopping.ap2_mandate` to `dev.ucp.common.payment.ap2_mandate`. Merchant authorization and the signed REST components did not change. Name the release you expect:
+
+```js
+verifyUcpProfileSnapshot(snapshot, { expectedProfileDigest, asOf, ucpVersion: "2026-08-25" });
+verifyUcpRequestEvidence({ ...request, ucpVersion: "2026-08-25" });
+```
+
+Without `ucpVersion` the pin stays 2026-04-08. The adapter never chooses a release from the profile bytes, so a profile of one release fails under the pin of the other. The 2026-08-25 release publishes signing keys under `keys` instead of `signing_keys`. The adapter reads neither, because the caller pins each key. Results for AP2 tokens keep the original adapter identifier, since AP2 stays at v0.2.0 in both.
+
 The adapter does not implement UCP over MCP or A2A, operate a checkout service, discover profiles live, or claim general UCP conformance.
 
 ## AP2

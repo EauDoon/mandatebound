@@ -6,23 +6,70 @@
 [![license](https://img.shields.io/github/license/EauDoon/mandatebound)](https://github.com/EauDoon/mandatebound/blob/main/LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/EauDoon/mandatebound)](https://github.com/EauDoon/mandatebound)
 
-A TypeScript toolkit for reviewing disputed agent purchases offline. Given a signed evidence bundle, it checks what was recorded, identifies missing or invalid evidence and replays a stated policy. The outcome is **not a ruling on liability**: every result keeps `legalEffect: "not-determined"`.
+When an AI agent buys something and the purchase is disputed, someone has to show what was recorded. MandateBound seals those records, checks them offline against what was sealed, and names what is missing, late or changed. The outcome is **not a ruling on liability**: every result keeps `legalEffect: "not-determined"`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desk-dark.png">
+  <img src=".github/assets/desk-light.png" alt="The evidence desk. A disputed purchase shows four records on a timeline. Three match. The checkout does not, and the page shows the two digests and the supplied file." width="100%">
+</picture>
 
 ## Quick start
 
-Requires **Node.js 22.12 or newer**. To try the synthetic purchase from source:
+Requires **Node.js 22.12 or newer**. Start the evidence desk and open the address it prints:
+
+```bash
+npx github:EauDoon/mandatebound desk
+```
+
+On npm 12 or newer, use `npx --allow-git=root github:EauDoon/mandatebound desk`.
+
+The desk opens on six synthetic purchases. Select a record, press **Change one character**, and watch the check fail. Then open a case file of your own. It runs on your computer and sends nothing out. [How to read it](docs/DESK.md).
+
+The same check works in a terminal:
 
 ```bash
 git clone https://github.com/EauDoon/mandatebound.git
 cd mandatebound
-npm ci --ignore-scripts
-npm run build
-node examples/case-study.mjs
+npm ci
+node dist/cli.js sample altered-checkout > case.json
+node dist/cli.js case-report case.json --format text
 ```
 
-The source checkout includes `examples/`; the npm package does not. For an integration, follow the [installed-package guide](docs/ADOPTER_WORKFLOW.md) to import a signed checkout, assess readiness and replay it in a separate offline process.
+```text
+sample.altered-checkout  needs review
+Assessed as of 2026-07-23T00:00:00.000Z
 
-## What the reviewer sees
+Checks
+  Records match their digests       conflicting
+  Required records present          conflicting
+  Source checks recorded as passed  satisfied
+  Records usable for this case      missing
+  Agent authority current           satisfied
+  External trust snapshot           not applicable
+  Records are true                  unknown
+
+Required records
+  requirement.agent-log  satisfied       1 matched
+  requirement.checkout   conflicting     1 matched
+  requirement.mandate    satisfied       1 matched
+  requirement.receipt    satisfied       1 matched
+
+Findings
+  Supplied raw evidence does not match its committed bytes
+    MBCP_RAW_DIGEST_MISMATCH at $.protocolEvidence[].rawEvidence
+```
+
+To use it from your own code, follow the [installed-package guide](docs/ADOPTER_WORKFLOW.md). It imports a signed checkout, assesses readiness and replays the case in a separate offline process.
+
+## Who it is for
+
+| You are | You get | Start with |
+| --- | --- | --- |
+| Handling a dispute | Which records are missing, late or changed, and a report to print | [Evidence desk](docs/DESK.md) |
+| Building an agent checkout on UCP and AP2 | Offline checks of signed checkouts, mandates and receipts | [Interoperability](docs/INTEROPERABILITY.md) |
+| Running a review team | Case queues, custody history and handoffs you can replay | [Operator workflows](docs/OPERATOR_WORKFLOWS.md) |
+
+## How evidence changes the policy result
 
 The [worked case](docs/CASE_STUDY.md) is a synthetic $25 purchase under a $100 mandate. The evidence covers five signed events and four passing controls, but includes no vendor-causation attestation. Changing the evidence changes the result:
 
@@ -32,19 +79,17 @@ The [worked case](docs/CASE_STUDY.md) is a synthetic $25 purchase under a $100 m
 | Missing | `unresolved` | Required evidence absent |
 | Tampered | `unresolved` | Invalid evidence |
 
-Run `npm run demo` for all synthetic scenarios, or select one after building:
+Run `node examples/case-study.mjs` for that case, or every synthetic scenario at once:
 
 ```bash
-node dist/cli.js simulate --scenario principal
-node dist/cli.js simulate --scenario unresolved
-node dist/cli.js simulate --scenario tamper
+node dist/cli.js simulate --format text
 ```
 
 The simulator keeps generated keys in memory. It neither moves funds nor submits disputes.
 
 ## How the check works
 
-1. Import the exact supported profile: UCP 2026-04-08 REST with the UCP AP2 Mandates Extension and AP2 v0.2.0.
+1. Import the exact supported profile: UCP 2026-04-08 or 2026-08-25 REST with the UCP AP2 Mandates Extension and AP2 v0.2.0.
 2. Verify source bytes, signatures and their bindings. A valid upstream artifact can still be ineligible for this case, role, scope or time.
 3. Seal a `CasePack` and report which declared requirements were met or missed. Replay with pinned policy, trust, schema and time. There are no live lookups in the evaluator.
 
@@ -56,6 +101,7 @@ Use `node dist/cli.js` after building, or the installed `mandatebound` binary.
 
 | Area | Commands | Guide |
 | --- | --- | --- |
+| Try it | `desk`, `sample` | [`docs/DESK.md`](docs/DESK.md) |
 | Native evidence and policy | `verify`, `decide`, `preview`, `explain`, `appeal`, `replay`, `simulate` | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) |
 | Local review | `operator triage`, `operator checklist`, `operator batch`, `operator queue`, `operator compare`, `operator receipt`, `operator audit` | [`docs/OPERATOR_WORKFLOWS.md`](docs/OPERATOR_WORKFLOWS.md) |
 | External evidence review | `review` | [`docs/CLI.md`](docs/CLI.md#review) |
@@ -80,7 +126,7 @@ For cross-case review, `mandatebound operator dossier cases.json` accepts the sa
 
 This is **experimental reference software**, not legal advice, adjudication, insurance, a claims service, certification or a hosted production service. A signature authenticates bytes under configured trust, not real identity, consent or the truth of a claim. Evidence readiness is scoped to declared sources; `globalCompleteness` remains `not-established`. No policy branch establishes causation, damages or settlement.
 
-The reference server is loopback-only. CasePacks can contain sensitive records; deployments would need separate access controls, retention, redaction and security review. Read the [disclaimer](DISCLAIMER.md), [legal boundary](docs/LEGAL_BOUNDARY.md), [threat model](docs/THREAT_MODEL.md) and [privacy model](docs/PRIVACY_MODEL.md).
+The desk and the reference server are loopback-only. CasePacks can contain sensitive records; deployments would need separate access controls, retention, redaction and security review. Read the [disclaimer](DISCLAIMER.md), [legal boundary](docs/LEGAL_BOUNDARY.md), [threat model](docs/THREAT_MODEL.md) and [privacy model](docs/PRIVACY_MODEL.md).
 
 ## Development and verification
 
@@ -98,6 +144,7 @@ Run these from the installed source checkout. `npm run verify` is the release ga
 ## Upstream references and license
 
 - [UCP 2026-04-08 specification](https://ucp.dev/2026-04-08/specification/overview/)
+- [UCP 2026-08-25 release](https://github.com/Universal-Commerce-Protocol/ucp/releases/tag/v2026-08-25)
 - [UCP AP2 Mandates Extension](https://ucp.dev/specification/ap2-mandates/)
 - [AP2 v0.2.0 release](https://github.com/google-agentic-commerce/AP2/releases/tag/v0.2.0)
 - [AP2 v0.2.0 immutable specification commit](https://github.com/google-agentic-commerce/AP2/blob/b4587ac1d055888a73b4b21750973cffba961793/docs/ap2/specification.md)

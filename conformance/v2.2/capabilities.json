@@ -83,6 +83,10 @@
       "status": "supported"
     },
     {
+      "id": "ucp_2026_08_25_rest_evidence_import",
+      "status": "supported"
+    },
+    {
       "id": "ap2_0_2_0_mandates_evidence_import",
       "status": "supported"
     },

@@ -8,7 +8,7 @@ import type {
   VerifiedUcpProfile,
   VerifyUcpProfileOptions,
 } from "./types.js";
-import { UCP_AP2_EVIDENCE_PROFILE } from "./profile.js";
+import { ucpEvidenceProfile } from "./profile.js";
 import { UcpAp2ParseError } from "./parse-error.js";
 import {
   extractCapabilityEntries,
@@ -28,7 +28,7 @@ import {
 /**
  * UCP profile snapshot verification. The adapter pins the exact UCP REST
  * shopping service declaration, the pinned checkout capability version, and
- * the AP2 Mandates extension version.
+ * the AP2 Mandates extension version for the UCP release the caller names.
  */
 
 export function verifyUcpProfileSnapshot(
@@ -36,6 +36,14 @@ export function verifyUcpProfileSnapshot(
   options: VerifyUcpProfileOptions,
 ): InteropVerification<VerifiedUcpProfile> {
   const issues: InteropIssue[] = [];
+  const pinned = ucpEvidenceProfile(options.ucpVersion);
+  if (pinned === undefined) {
+    return finish<VerifiedUcpProfile>(null, [upstreamIssue(
+      "UCP_VERSION_UNSUPPORTED",
+      "options.ucpVersion",
+      "The requested UCP version has no pinned evidence profile",
+    )]);
+  }
   let profile: JsonObject;
   try {
     parseHttpsUrl(snapshot.profileUrl, "profileUrl");
@@ -81,7 +89,7 @@ export function verifyUcpProfileSnapshot(
       "Captured UCP profile does not match the caller-owned digest pin",
     ));
   }
-  if (snapshot.ap2Version !== UCP_AP2_EVIDENCE_PROFILE.ap2Version) {
+  if (snapshot.ap2Version !== pinned.ap2Version) {
     issues.push(upstreamIssue(
       "AP2_VERSION_UNSUPPORTED",
       "ap2Version",
@@ -91,23 +99,23 @@ export function verifyUcpProfileSnapshot(
 
   try {
     const ucp = requireJsonObject(profile.ucp, "profile.ucp");
-    if (ucp.version !== UCP_AP2_EVIDENCE_PROFILE.ucpVersion) {
+    if (ucp.version !== pinned.ucpVersion) {
       issues.push(upstreamIssue(
         "UCP_VERSION_UNSUPPORTED",
         "profile.ucp.version",
-        "UCP profile version is not the pinned 2026-04-08 version",
+        `UCP profile version is not the pinned ${pinned.ucpVersion} version`,
       ));
     }
     const services = requireJsonObject(ucp.services, "profile.ucp.services");
-    const shopping = services[UCP_AP2_EVIDENCE_PROFILE.ucpService];
+    const shopping = services[pinned.ucpService];
     if (!Array.isArray(shopping)) {
       throw new UcpAp2ParseError("Missing UCP shopping service");
     }
     const restService = shopping.some((entry) => {
       if (!isObject(entry)) return false;
       return (
-        entry.transport === UCP_AP2_EVIDENCE_PROFILE.ucpTransport &&
-        entry.version === UCP_AP2_EVIDENCE_PROFILE.ucpVersion
+        entry.transport === pinned.ucpTransport &&
+        entry.version === pinned.ucpVersion
       );
     });
     if (!restService) {
@@ -121,26 +129,26 @@ export function verifyUcpProfileSnapshot(
     const capabilities = requireJsonObject(ucp.capabilities, "profile.ucp.capabilities");
     const checkoutEntries = extractCapabilityEntries(
       capabilities,
-      UCP_AP2_EVIDENCE_PROFILE.checkoutCapability,
-      `profile.ucp.capabilities.${UCP_AP2_EVIDENCE_PROFILE.checkoutCapability}`,
+      pinned.checkoutCapability,
+      `profile.ucp.capabilities.${pinned.checkoutCapability}`,
     );
-    if (!hasVersionEntry(checkoutEntries, UCP_AP2_EVIDENCE_PROFILE.ucpVersion)) {
+    if (!hasVersionEntry(checkoutEntries, pinned.ucpVersion)) {
       issues.push(upstreamIssue(
         "UCP_CHECKOUT_VERSION_UNSUPPORTED",
         "profile.ucp.capabilities",
-        "Checkout capability is not pinned to UCP 2026-04-08",
+        `Checkout capability is not pinned to UCP ${pinned.ucpVersion}`,
       ));
     }
     const ap2Entries = extractCapabilityEntries(
       capabilities,
-      UCP_AP2_EVIDENCE_PROFILE.ap2Extension,
-      `profile.ucp.capabilities.${UCP_AP2_EVIDENCE_PROFILE.ap2Extension}`,
+      pinned.ap2Extension,
+      `profile.ucp.capabilities.${pinned.ap2Extension}`,
     );
-    if (!hasVersionEntry(ap2Entries, UCP_AP2_EVIDENCE_PROFILE.ucpVersion)) {
+    if (!hasVersionEntry(ap2Entries, pinned.ucpVersion)) {
       issues.push(upstreamIssue(
         "UCP_AP2_EXTENSION_VERSION_UNSUPPORTED",
         "profile.ucp.capabilities",
-        "AP2 Mandates extension is not pinned to UCP 2026-04-08",
+        `AP2 Mandates extension is not pinned to UCP ${pinned.ucpVersion}`,
       ));
     }
   } catch (error) {
@@ -152,12 +160,12 @@ export function verifyUcpProfileSnapshot(
   }
 
   const value: VerifiedUcpProfile = Object.freeze({
-    profileId: UCP_AP2_EVIDENCE_PROFILE.id,
+    profileId: pinned.id,
     profileDigest: actualDigest,
     profileUrl: snapshot.profileUrl,
-    ucpVersion: UCP_AP2_EVIDENCE_PROFILE.ucpVersion,
-    transport: UCP_AP2_EVIDENCE_PROFILE.ucpTransport,
-    ap2Version: UCP_AP2_EVIDENCE_PROFILE.ap2Version,
+    ucpVersion: pinned.ucpVersion,
+    transport: pinned.ucpTransport,
+    ap2Version: pinned.ap2Version,
     profile,
     authorizesNativeRole: false,
   });

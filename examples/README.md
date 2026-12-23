@@ -10,15 +10,19 @@ npm run demo
 
 Available scenarios cover principal, operator, model-vendor, unresolved, expiry, replay, bundle tampering, causal conflict, and appeal history.
 
-The repository ships no saved bundle file. To check an evidence bundle you saved
-yourself, for example the JSON of a synthetic bundle from the SDK's
-`createEvidenceBundle` or `buildScenario(name).bundle`, use `verify`. It reports
-bundle integrity only and never evaluates policy:
+The repository ships no saved case file, because sealed samples would need saved
+keys. `sample` prints a fresh one for each kind of input:
 
 ```bash
 npm run build
-node dist/cli.js verify --input synthetic-case.albx.json
+node dist/cli.js sample altered-checkout | node dist/cli.js case-report --format text
+node dist/cli.js sample bundle | node dist/cli.js verify
+node dist/cli.js sample evaluation | node dist/cli.js preview
 ```
+
+`verify` reports bundle integrity only and never evaluates policy. Use it the
+same way on a bundle you saved yourself, such as the JSON of the SDK's
+`createEvidenceBundle`.
 
 `decide` and `preview` take a complete evaluation case instead: the case
 identifier, `asOf`, external pins, the policy, rulebook and trust snapshot, and

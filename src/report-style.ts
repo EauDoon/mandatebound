@@ -1,4 +1,4 @@
-/** One stylesheet for every self-contained HTML report. It loads nothing and prints on paper. */
+/** One stylesheet for the self-contained case report. It loads nothing and prints on paper. */
 export const REPORT_STYLE = `
 :root{color-scheme:light dark;--page:#fff;--ink:#131a1f;--muted:#55626b;--line:#d3dbdf;--wash:#f1f4f5;--ok:#0a6e4d;--gap:#8a5200;--bad:#b0261d;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 @media(prefers-color-scheme:dark){:root{--page:#0e1316;--ink:#e6edf0;--muted:#9dabb3;--line:#2a353b;--wash:#151c20;--ok:#4fcb99;--gap:#edb255;--bad:#ff8a7e}}

@@ -49,6 +49,12 @@ const CAPABILITIES: readonly CapabilityDeclaration[] = Object.freeze([
     boundary: "This is an evidence-import profile, not general UCP certification.",
   }),
   Object.freeze({
+    id: "ucp_2026_08_25_rest_evidence_import",
+    status: "supported",
+    scope: "Verify the same UCP evidence under the 2026-08-25 pins, when the caller names that release.",
+    boundary: "This is an evidence-import profile, not general UCP certification. The default pin stays 2026-04-08.",
+  }),
+  Object.freeze({
     id: "ap2_0_2_0_mandates_evidence_import",
     status: "supported",
     scope: "Verify preserved compact AP2 Mandate tokens, key binding, claims, constraints, and checkout binding.",

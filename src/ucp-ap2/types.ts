@@ -3,7 +3,9 @@ import type {
   AP2_RECEIPT_KINDS,
   AP2_V020_MANDATE_CHAIN_PROFILE,
   AP2_MANDATE_VCTS,
+  SupportedUcpVersion,
   UCP_AP2_EVIDENCE_PROFILE,
+  UcpEvidenceProfile,
 } from "./profile.js";
 import type { TransactionLifecycleKind } from "./transaction-lifecycle.js";
 
@@ -92,12 +94,12 @@ export interface UcpProfileSnapshot {
 }
 
 export interface VerifiedUcpProfile {
-  readonly profileId: typeof UCP_AP2_EVIDENCE_PROFILE.id;
+  readonly profileId: UcpEvidenceProfile["id"];
   readonly profileDigest: Sha256Digest;
   readonly profileUrl: string;
-  readonly ucpVersion: typeof UCP_AP2_EVIDENCE_PROFILE.ucpVersion;
-  readonly transport: typeof UCP_AP2_EVIDENCE_PROFILE.ucpTransport;
-  readonly ap2Version: typeof UCP_AP2_EVIDENCE_PROFILE.ap2Version;
+  readonly ucpVersion: UcpEvidenceProfile["ucpVersion"];
+  readonly transport: UcpEvidenceProfile["ucpTransport"];
+  readonly ap2Version: UcpEvidenceProfile["ap2Version"];
   readonly profile: JsonObject;
   /** External discovery is evidence; it never grants a native v1 actor role. */
   readonly authorizesNativeRole: false;
@@ -106,6 +108,8 @@ export interface VerifiedUcpProfile {
 export interface VerifyUcpProfileOptions {
   readonly expectedProfileDigest: Sha256Digest;
   readonly asOf: string;
+  /** UCP release the caller expects. Defaults to 2026-04-08. */
+  readonly ucpVersion?: SupportedUcpVersion;
 }
 
 export interface ParsedContentDigest {
@@ -276,6 +280,8 @@ export interface UcpRequestEvidenceInput {
   readonly asOf: string | number;
   readonly idempotencyLedger?: ReadonlyMap<string, UcpIdempotencyRecord>;
   readonly replayDisposition?: "new" | "cached";
+  /** UCP release the request was made under. Defaults to 2026-04-08. */
+  readonly ucpVersion?: SupportedUcpVersion;
 }
 
 export interface ParsedUcpSignatureInput {
@@ -288,7 +294,7 @@ export interface ParsedUcpSignatureInput {
 }
 
 export interface VerifiedUcpRequestEvidence {
-  readonly profileId: typeof UCP_AP2_EVIDENCE_PROFILE.id;
+  readonly profileId: UcpEvidenceProfile["id"];
   readonly operation: string;
   readonly keyId: string;
   readonly algorithm: UcpHttpAlgorithm;

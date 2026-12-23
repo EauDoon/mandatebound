@@ -32,6 +32,7 @@ The trusted core assumes:
 - CasePack coverage is relative to caller-pinned declared sources and windows; source truth and global completeness remain unestablished
 - imported revocation snapshots are reported evidence, not authenticated revocation facts
 - the reference API is local development infrastructure, not a production security boundary; it binds only to loopback and rejects non-loopback peers, mismatched Host headers, and foreign Origins (exact rules in the [CLI reference](docs/CLI.md#serve)), but it has no production authentication, TLS, tenant isolation, or DDoS controls
+- the evidence desk is a page on that same loopback service, served only by the `desk` command; it treats every case file as hostile text, loads nothing from another origin and stores nothing, and a report that contains an unescaped value or a request to another host is a vulnerability
 
 The engine, CasePack verifier, and UCP/AP2 adapter perform no built-in live key, schema, policy, DID, DNS, revocation, timestamp, profile, or network resolution. The AP2 dispute resolver can invoke caller-supplied retrieval adapters, but the caller owns their transport authentication, authorization, privacy, and retention controls.
 
