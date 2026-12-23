@@ -10,7 +10,6 @@ export const CASEPACK_INPUT_LIMITS = Object.freeze({
 });
 
 const MAX_ENCODED_EVIDENCE_CHARACTERS = 8 * 1024 * 1024;
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 export interface CasePackInvocation {
   readonly casePack: unknown;
@@ -47,10 +46,11 @@ function decodeEvidenceBytes(value: unknown): Uint8Array {
     typeof value !== "string"
     || value.length === 0
     || value.length > MAX_ENCODED_EVIDENCE_CHARACTERS
-    || !BASE64_PATTERN.test(value)
   ) {
     throw new CasePackInputError("Encoded evidence bytes are invalid.");
   }
+  // Re-encoding rejects every character and padding the decoder would skip. A
+  // regular expression over the whole string overflows the stack near 4 MiB.
   const bytes = Buffer.from(value, "base64");
   if (bytes.toString("base64") !== value) {
     throw new CasePackInputError("Encoded evidence bytes are invalid.");

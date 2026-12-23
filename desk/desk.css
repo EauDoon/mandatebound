@@ -85,11 +85,11 @@ body.dropping .shell { outline: 3px dashed var(--ok); outline-offset: -10px; }
 .mark.missing { border-style: dashed; }
 .mark.conflicting { border-color: var(--bad); background: linear-gradient(135deg, var(--bad) 42%, var(--surface) 42% 58%, var(--bad) 58%); }
 .mark.unknown, .mark.unsupported { background: linear-gradient(90deg, var(--gap) 50%, transparent 50%); }
-.mark.not_applicable, .mark.pending { border-color: var(--line); }
+.mark.not_applicable, .mark.not_assessed, .mark.pending { border-color: var(--line); }
 .tone-satisfied { color: var(--ok); }
 .tone-conflicting { color: var(--bad); }
 .tone-missing, .tone-unknown, .tone-unsupported { color: var(--gap); }
-.tone-not_applicable { color: var(--muted); }
+.tone-not_applicable, .tone-not_assessed { color: var(--muted); }
 
 main { padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; max-width: 78rem; min-width: 0; }
 main:focus { outline: none; }

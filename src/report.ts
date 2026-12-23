@@ -121,12 +121,20 @@ export function describeCaseReport(report: MandateBoundCaseReport): string {
   if (codes.has("MBCP_COVERAGE_EXPIRED")) return "The case's evidence rules were not in force on the review date.";
   const total = (status: CasePackStatus): number => report.coverage.filter((item) => item.status === status).length;
   const conflicting = total("conflicting");
+  const mismatched = report.findings.filter((item) => item.code === "MBCP_RAW_DIGEST_MISMATCH").length;
   const missing = total("missing");
+  const absent = report.coverage.filter((item) => item.status === "missing" && item.matchedEnvelopes === 0).length;
   const unknown = total("unknown") + total("unsupported");
+  // A checkpoint or a mapping can conflict while every supplied file still matches.
+  if (conflicting > mismatched) return `${count(conflicting, "record conflicts", "records conflict")} with other evidence in this case.`;
   if (conflicting > 0) return `${count(conflicting, "record does", "records do")} not match what was sealed.`;
-  if (missing > 0) return `${count(missing, "required record is", "required records are")} missing.`;
+  if (absent > 0) return `${count(absent, "required record is", "required records are")} missing.`;
+  if (missing > 0) return `${count(missing, "required record is", "required records are")} incomplete.`;
   if (unknown > 0) return `${count(unknown, "record", "records")} cannot be checked yet.`;
-  if (report.status.integrity === "conflicting") return "Some supplied evidence does not match what was sealed.";
+  if (report.status.integrity === "conflicting") {
+    return mismatched > 0 ? "Some supplied evidence does not match what was sealed."
+      : "Parts of this case contradict each other.";
+  }
   if (report.status.delegation !== "satisfied") return "The agent's authority was not current on the review date.";
   if (report.status.externalTrust !== "satisfied" && report.status.externalTrust !== "not_applicable") {
     return "The external trust snapshot was not accepted.";

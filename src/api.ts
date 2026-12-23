@@ -8,6 +8,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { isIP, type AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
 import { TextDecoder } from "node:util";
 import type {
   AppealEvent,
@@ -614,7 +615,11 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
   let expectedHostHeader: string | undefined;
   let expectedOrigin: string | undefined;
 
+  // Browsers open spare connections. Node ends idle ones that served a request,
+  // but one that never sent anything would hold close() until the client left.
+  const unused = new Set<Duplex>();
   const server = createServer(async (request, response) => {
+    unused.delete(request.socket);
     const requestId = randomUUID();
     if (expectedHostHeader === undefined || expectedOrigin === undefined) {
       sendProblem(response, 503, "ALB_BOUNDARY_UNAVAILABLE", "The loopback request boundary is unavailable.", requestId);
@@ -799,6 +804,11 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
     expectedOrigin = `http://${expectedHostHeader}`;
   }
 
+  server.on("connection", (socket) => {
+    unused.add(socket);
+    socket.once("close", () => unused.delete(socket));
+  });
+
   return {
     server,
     store,
@@ -827,6 +837,7 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
       if (server.listening) {
         await new Promise<void>((resolve, reject) => {
           server.close((error) => error === undefined ? resolve() : reject(error));
+          for (const socket of unused) socket.destroy();
         });
       }
       await store.close();

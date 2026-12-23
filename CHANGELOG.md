@@ -24,6 +24,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 - Fixed: installing from Git produced a package without its compiled files or binaries. A `prepare` script now builds them.
 
+- Fixed: raw evidence above about 3 MiB in a CasePack document failed with an internal error, although the limit is 8 MiB of base64 for each entry.
+
 - Fixed: a reader that closed the pipe early, such as `head`, made the CLI crash with a stack trace.
 
 - Budget whole case reviews and identify individual changed evidence references in batch comparisons.

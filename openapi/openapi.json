@@ -367,13 +367,14 @@
       },
       "CaseDeskView": {
         "type": "object",
-        "required": ["format", "legalEffect", "globalCompleteness", "sourceTruth", "headline", "report", "assuranceTasks", "requirements", "records", "delegation"],
+        "required": ["format", "legalEffect", "globalCompleteness", "sourceTruth", "headline", "rulesAccepted", "report", "assuranceTasks", "requirements", "records", "delegation"],
         "properties": {
           "format": { "const": "MandateBoundCaseDeskView/v1" },
           "legalEffect": { "const": "not-determined" },
           "globalCompleteness": { "const": "not-established" },
           "sourceTruth": { "const": "unknown" },
           "headline": { "type": "string" },
+          "rulesAccepted": { "type": "boolean" },
           "report": { "type": "object", "description": "MandateBoundCaseReport/v1" },
           "assuranceTasks": { "type": "array", "items": { "type": "object" } },
           "requirements": { "type": "array", "items": { "type": "object" } },
