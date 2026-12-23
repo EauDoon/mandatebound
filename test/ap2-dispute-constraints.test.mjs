@@ -445,7 +445,7 @@ test("the published constraint support lists the evaluated and fail-closed types
 });
 
 // Frozen Pack written by the released 2.0.0 code (dist/ built from tag v2.0.0,
-// commit 32d525618e23678f86c754e4a536e4d094988a1b) from
+// commit dc6567f0f06811405bca3ba5a4f3d9e9b0d09b21) from
 // test/ap2-dispute-fixture.mjs: the reference agent's open Payment Mandate
 // shape, with the allowed payee revealed and a decoy payee withheld. 2.0.0
 // verified it unresolved because both payment constraints were unsupported.
