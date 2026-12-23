@@ -21,6 +21,11 @@ export * from "./domain.js";
 export * from "./policy.js";
 export * from "./policy-tools.js";
 export * from "./report.js";
+export { createCaseDeskView, type CaseDeskView } from "./desk.js";
+export {
+  buildSampleCase, encodeCasePackInvocation, isSampleCaseName, SAMPLE_CASES, type SampleCaseInvocation, type SampleCaseName,
+} from "./samples.js";
+export { CASEPACK_INPUT_LIMITS, CasePackInputError, parseCasePackInvocation, type CasePackInvocation } from "./casepack-input.js";
 export * from "./review.js";
 export * from "./simulator.js";
 export * from "./store.js";
