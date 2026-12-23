@@ -330,7 +330,7 @@ test("usage and input failures are privacy-safe", async () => {
   const usage = await invoke(["unknown"], "");
   assert.equal(usage.code, CLI_EXIT.USAGE);
   assert.equal(JSON.parse(usage.stdout).error.code, "ALB_CLI_USAGE");
-  assert.match(JSON.parse(usage.stdout).error.message, /Expected one of: verify/);
+  assert.match(JSON.parse(usage.stdout).error.message, /Expected one of: desk, sample, verify/);
   assert.match(JSON.parse(usage.stdout).error.message, /mandatebound --help/);
   assert.match(usage.stderr, /ALB_CLI_USAGE/);
 

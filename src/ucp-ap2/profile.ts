@@ -19,6 +19,38 @@ export const UCP_AP2_EVIDENCE_PROFILE = Object.freeze({
 } as const);
 
 /**
+ * UCP 2026-08-25 moved the AP2 extension from the shopping namespace to the
+ * common payment namespace. Merchant authorization and REST signatures did not
+ * change, so only the profile pins differ.
+ */
+export const UCP_2026_08_25_AP2_EVIDENCE_PROFILE = Object.freeze({
+  id: "ucp-2026-08-25-rest+ap2-mandates-0.2.0",
+  ucpVersion: "2026-08-25",
+  ucpTransport: "rest",
+  ucpService: "dev.ucp.shopping",
+  checkoutCapability: "dev.ucp.shopping.checkout",
+  ap2Extension: "dev.ucp.common.payment.ap2_mandate",
+  ap2Version: "0.2.0",
+} as const);
+
+export type UcpEvidenceProfile =
+  | typeof UCP_AP2_EVIDENCE_PROFILE
+  | typeof UCP_2026_08_25_AP2_EVIDENCE_PROFILE;
+
+export type SupportedUcpVersion = UcpEvidenceProfile["ucpVersion"];
+
+/**
+ * The caller names the version it expects. The adapter never picks one from
+ * the untrusted profile bytes. Omitting it keeps the original 2026-04-08 pin.
+ */
+export function ucpEvidenceProfile(
+  version: SupportedUcpVersion = UCP_AP2_EVIDENCE_PROFILE.ucpVersion,
+): UcpEvidenceProfile | undefined {
+  return [UCP_AP2_EVIDENCE_PROFILE, UCP_2026_08_25_AP2_EVIDENCE_PROFILE]
+    .find((profile) => profile.ucpVersion === version);
+}
+
+/**
  * Strict AP2 v0.2.0 Mandate profile used by the dispute resolver. Unlike the
  * older additive adapter above, this profile accepts directly signed closed
  * SD-JWTs and canonical Delegate SD-JWT chains, never a trailing plain KB-JWT.

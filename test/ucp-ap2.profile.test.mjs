@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { sha256Bytes } from "../dist/canonical.js";
 import {
+  UCP_2026_08_25_AP2_EVIDENCE_PROFILE,
   UCP_AP2_EVIDENCE_PROFILE,
   parseContentDigest,
   verifyRawBodyContentDigest,
@@ -43,6 +44,35 @@ test("exact UCP 2026-04-08 REST plus AP2 v0.2.0 profile is pinned offline", () =
     expectedProfileDigest: wrongAp2.profileDigest,
     asOf: evaluationTime,
   }).upstreamValid, false);
+});
+
+test("the caller picks the UCP release, and a profile of one release fails under the other pin", () => {
+  const next = UCP_2026_08_25_AP2_EVIDENCE_PROFILE;
+  assert.equal(next.ap2Extension, "dev.ucp.common.payment.ap2_mandate");
+  const verify = (profile, ucpVersion) => {
+    const snapshot = profileSnapshot(profile);
+    return verifyUcpProfileSnapshot(snapshot, {
+      expectedProfileDigest: snapshot.profileDigest, asOf: evaluationTime, ...(ucpVersion ? { ucpVersion } : {}),
+    });
+  };
+  const current = makeUcpProfile(next.ucpVersion, next.ap2Extension);
+  const accepted = verify(current, "2026-08-25");
+  assert.equal(accepted.upstreamValid, true, JSON.stringify(accepted.issues));
+  assert.equal(accepted.value.profileId, next.id);
+  assert.equal(accepted.value.ucpVersion, "2026-08-25");
+
+  // The profile bytes never choose the pin.
+  assert.equal(issueCodes(verify(current)).has("UCP_VERSION_UNSUPPORTED"), true);
+  assert.equal(verify(makeUcpProfile(), "2026-08-25").upstreamValid, false);
+  assert.equal(verify(makeUcpProfile(), "2026-04-08").upstreamValid, true);
+  // The old extension name does not count under the new release.
+  assert.match(
+    verify(makeUcpProfile(next.ucpVersion), "2026-08-25").issues.map((issue) => issue.message).join(" | "),
+    /dev\.ucp\.common\.payment\.ap2_mandate/u,
+  );
+  const unsupported = verify(current, "2027-01-01");
+  assert.equal(unsupported.value, null);
+  assert.equal(issueCodes(unsupported).has("UCP_VERSION_UNSUPPORTED"), true);
 });
 
 test("UCP profile importer distinguishes malformed, stale, unpinned, and incompatible snapshots", () => {
