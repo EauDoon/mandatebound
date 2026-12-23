@@ -21,7 +21,7 @@ The left column holds six synthetic purchases. Each one has a single fault, exce
 
 Select a record and press **Change one character**. The page edits its own copy of the file and runs the verifier again. The digest no longer matches and the case fails. **Put it back** restores the original.
 
-Move the **review date** past 22 Aug 2026 on a sample to see the agent's authority expire while every record still matches.
+Move the **review date** past 22 Aug 2026 on a sample and press **Re-check** to see the agent's authority expire while every record still matches.
 
 ## Check your own case
 
@@ -54,7 +54,7 @@ The desk reports what the verifier reports. It does not decide who is liable, pr
 - The page is served only on a loopback address, with the same Host and Origin rules as [`serve`](CLI.md#serve). `serve` itself never exposes the page.
 - The page loads no external script, style, font or image, and its content security policy blocks them.
 - Text from a case file reaches the page as text and never as markup.
-- One case may hold up to 17 MiB of JSON. The timeline draws the first 200 records.
+- One case may hold up to 17 MiB of JSON, and one supplied record up to 6 MiB. The timeline draws the first 200 records.
 - A batch document holds many cases. List those with `mandatebound operator queue`.
 - Case files can hold sensitive records. Read the [privacy model](PRIVACY_MODEL.md) before you share a saved case.
 

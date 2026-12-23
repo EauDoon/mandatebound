@@ -9,16 +9,17 @@
   const RESULT = {
     satisfied: "Matches", conflicting: "Does not match", missing: "Missing",
     unknown: "Not checked", unsupported: "Not supported", not_applicable: "Not needed",
+    not_assessed: "Not assessed",
   };
   const CHECKS = [
     ["integrity", "Files unchanged since sealing", {
       satisfied: "Every supplied file matches its sealed digest.",
-      conflicting: "At least one supplied file differs from what was sealed.",
+      conflicting: "Parts of the case contradict each other.",
     }],
     ["coverage", "Required records present", {
       satisfied: "Every record the case requires was captured in its window.",
-      conflicting: "A required record is present but does not match.",
-      missing: "At least one required record is absent or does not count.",
+      conflicting: "At least one required record has conflicting evidence.",
+      missing: "At least one required record is absent, late or incomplete.",
     }],
     ["upstreamValidity", "Checks made at the source", {
       satisfied: "Each source reported its record as valid when it was captured.",
@@ -40,7 +41,9 @@
   ];
   const MAX_ROWS = 200;
   const MAX_TEXT = 20_000;
-  const MAX_FILE_BYTES = 17 * 1024 * 1024;
+  const MAX_CASE_BYTES = 17 * 1024 * 1024;
+  /** One record travels as at most 8 MiB of base64, which holds 6 MiB. */
+  const MAX_RECORD_BYTES = 6 * 1024 * 1024;
   const HOUR = 3_600_000;
   const STEPS = [HOUR / 60, HOUR / 12, HOUR / 4, HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, 24 * HOUR,
     7 * 24 * HOUR, 30 * 24 * HOUR, 91 * 24 * HOUR, 365 * 24 * HOUR, 3650 * 24 * HOUR];
@@ -51,7 +54,6 @@
   const samples = [];
   const own = [];
   let current = null;
-  let ticket = 0;
 
   /** Text children become text nodes. There is no path from file content to markup. */
   function h(tag, properties, ...children) {
@@ -75,7 +77,8 @@
   const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
   const day = (time) => dayFormat.format(new Date(time)).replace("Sept", "Sep");
   const clock = (time) => new Date(time).toISOString().slice(11, 16);
-  const moment = (time) => `${day(time)}, ${clock(time)} UTC`;
+  /** A review date comes from the case file, so it may not be a date at all. */
+  const moment = (time) => Number.isNaN(Date.parse(time)) ? `"${time}"` : `${day(time)}, ${clock(time)} UTC`;
   const windowText = (start, end) => day(start) === day(end)
     ? `${day(start)}, ${clock(start)} to ${clock(end)} UTC` : `${moment(start)} to ${moment(end)}`;
 
@@ -136,7 +139,7 @@
   }
 
   function addCase(list, { id, title, text }) {
-    const item = { id, title, text, view: null, asOf: null, files: new Map(), selected: null, supplied: new Map() };
+    const item = { id, title, text, view: null, asOf: null, files: new Map(), pending: null, selected: null, supplied: new Map() };
     const parsed = JSON.parse(text);
     item.originalAsOf = parsed.anchors.asOf;
     for (const entry of parsed.anchors.rawEvidence ?? []) item.supplied.set(entry.referenceId, entry.bytesBase64);
@@ -155,7 +158,7 @@
   function worst(view) {
     if (view.report.valid) return "satisfied";
     const order = ["conflicting", "missing", "unknown", "unsupported"];
-    const required = view.requirements.map((item) => item.status);
+    const required = view.rulesAccepted ? view.requirements.map((item) => item.status) : [];
     const { sourceTruth: _always, ...checks } = view.report.status;
     return order.find((status) => required.includes(status))
       ?? order.find((status) => Object.values(checks).includes(status)) ?? "unknown";
@@ -183,26 +186,32 @@
 
   function announce(message) { byId("announce").textContent = message; }
 
+  /**
+   * Edits and their verdict land together. Until the answer arrives the case
+   * keeps its last checked state, and a newer edit to it replaces an older one.
+   */
   async function recheck(item, change) {
-    const before = { asOf: item.asOf, files: new Map(item.files) };
-    change();
-    const mine = ++ticket;
+    const from = item.pending ?? item;
+    const next = { asOf: from.asOf, files: new Map(from.files) };
+    change(next);
+    item.pending = next;
     byId("main").setAttribute("aria-busy", "true");
     try {
-      const view = await assess(item);
-      if (mine !== ticket) return;
-      item.view = view;
-      say(null);
-      if (item === current) draw(); else drawRail();
-      announce(view.headline);
+      const view = await assess({ ...item, ...next });
+      if (item.pending !== next) return;
+      Object.assign(item, next, { view, pending: null });
+      if (item === current) {
+        say(null);
+        draw();
+        announce(view.headline);
+      } else drawRail();
     } catch (error) {
-      if (mine !== ticket) return;
-      item.asOf = before.asOf;
-      item.files = before.files;
+      if (item.pending !== next) return;
+      item.pending = null;
       say(error.message);
       if (item === current) draw();
     } finally {
-      if (mine === ticket) byId("main").removeAttribute("aria-busy");
+      if (item.pending === null) byId("main").removeAttribute("aria-busy");
     }
   }
 
@@ -210,7 +219,7 @@
 
   function rowsOf(view) {
     const rows = view.requirements.map((rule) => ({
-      id: rule.requirementId, rule, status: rule.status, title: words(rule.eventClass ?? rule.requirementId),
+      id: rule.requirementId, rule, status: view.rulesAccepted ? rule.status : "not_assessed", title: words(rule.eventClass ?? rule.requirementId),
       source: rule.sourceId ?? "", explanation: rule.explanation, action: rule.action,
       records: view.records.filter((record) => record.coverageFilter?.requirementId === rule.requirementId),
     }));
@@ -222,6 +231,11 @@
         explanation: "The case holds this record, but its evidence rules do not ask for it." });
     }
     return rows;
+  }
+
+  /** A record can be present and still miss something it needs, such as a source checkpoint. */
+  function resultOf({ status, rule }) {
+    return status === "missing" && rule?.matchedEnvelopes > 0 ? "Incomplete" : RESULT[status];
   }
 
   function timeScale(rows) {
@@ -284,7 +298,7 @@
         onclick: () => { item.selected = row.id; draw(); },
       }, h("span", { class: "what" }, row.title, h("span", { class: "from" }, row.source)),
       drawTrack(row, scale),
-      h("span", { class: `result tone-${row.status}` }, RESULT[row.status]))),
+      h("span", { class: `result tone-${row.status}` }, resultOf(row)))),
       h("p", { class: "key" },
         scale === null ? "" : `The shaded band is when each record had to be captured. The square is when it was. ${
           sameDay ? `Times are UTC on ${day(scale.low)}.` : "Times are UTC."}`,
@@ -319,21 +333,22 @@
     const buttons = [];
     if (edit !== undefined) {
       buttons.push(h("button", { type: "button", class: "button", key: `undo:${referenceId}`,
-        onclick: () => recheck(item, () => item.files.delete(referenceId)) }, "Put it back"));
+        onclick: () => recheck(item, (next) => next.files.delete(referenceId)) }, "Put it back"));
     } else if (bytes !== null && bytes.length > 0) {
       buttons.push(h("button", { type: "button", class: "button", key: `undo:${referenceId}`,
-        onclick: () => recheck(item, () => {
-          if (recorded !== null) item.files.clear();
-          item.files.set(referenceId, changeOne(bytes));
+        onclick: () => recheck(item, (next) => {
+          if (recorded !== null) next.files.clear();
+          next.files.set(referenceId, changeOne(bytes));
         }) }, text === null ? "Change one byte" : "Change one character"));
     }
     if (recorded === null && record.suppliedDigest !== record.expectedDigest && edit === undefined) {
       const input = h("input", { class: "file", type: "file", id: `supply-${referenceId}`, onchange: async () => {
         const file = input.files[0];
         if (file === undefined) return;
-        if (file.size > MAX_FILE_BYTES) return say("That file is larger than the desk can check.");
+        if (file.size === 0) return say(`${file.name} is empty. The desk cannot check an empty file.`);
+        if (file.size > MAX_RECORD_BYTES) return say(`${file.name} is too large. One record can hold up to 6 MiB.`);
         const supplied = new Uint8Array(await file.arrayBuffer());
-        await recheck(item, () => item.files.set(referenceId, { bytes: supplied, at: null }));
+        await recheck(item, (next) => next.files.set(referenceId, { bytes: supplied, at: null }));
       } });
       buttons.push(h("span", { class: "open-file" },
         h("label", { class: "button", for: `supply-${referenceId}` }, bytes === null ? "Supply the file" : "Supply another copy"), input));
@@ -371,7 +386,7 @@
       h("div", null,
         h("h2", null, row.title),
         h("p", { class: "why" }, row.explanation),
-        row.status === "satisfied" || !row.action ? null : h("p", { class: "todo" }, row.action),
+        row.status === "satisfied" || row.status === "not_assessed" || !row.action ? null : h("p", { class: "todo" }, row.action),
         h("dl", { class: "facts" },
           row.source === "" ? null : fact("Source", row.source),
           rule?.windowStart ? fact("Must be captured", windowText(rule.windowStart, rule.windowEnd)) : null,
@@ -419,31 +434,43 @@
 
   function drawTools(item) {
     const undo = changed(item) ? h("button", { type: "button", class: "button", key: "reset",
-      onclick: () => recheck(item, () => { item.asOf = null; item.files = new Map(); }) }, "Undo changes") : null;
+      onclick: () => recheck(item, (next) => { next.asOf = null; next.files.clear(); }) }, "Undo changes") : null;
     if (recorded !== null) return undo === null ? null : h("div", { class: "tools" }, undo);
+    // Typing a date passes through years such as 0002, so nothing runs until the reader asks.
+    const shown = (item.asOf ?? item.originalAsOf).slice(0, 16);
+    const applyDate = () => {
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/u.test(input.value) || input.value.slice(0, 16) === shown) return;
+      const value = `${input.value.slice(0, 16)}:00.000Z`;
+      recheck(item, (next) => { next.asOf = value === item.originalAsOf ? null : value; });
+    };
     const input = h("input", { type: "datetime-local", key: "as-of", max: "9999-12-31T23:59",
-      onchange: () => {
-        if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/u.test(input.value)) return;
-        const value = `${input.value.slice(0, 16)}:00.000Z`;
-        recheck(item, () => { item.asOf = value === item.originalAsOf ? null : value; });
-      } });
-    input.value = (item.asOf ?? item.originalAsOf).slice(0, 16);
+      oninput: () => { apply.disabled = input.value.slice(0, 16) === shown; },
+      onkeydown: (event) => { if (event.key === "Enter") applyDate(); } });
+    const apply = h("button", { type: "button", class: "button", key: "apply-date", disabled: true, onclick: applyDate }, "Re-check");
+    input.value = shown;
     const report = h("button", { type: "button", class: "button primary", key: "report",
       onclick: () => downloadReport(item, report) }, "Download report");
     return h("div", { class: "tools" },
-      h("label", { class: "asof" }, "Review date (UTC)", input), undo,
+      h("label", { class: "asof" }, "Review date (UTC)", input), apply, undo,
       h("button", { type: "button", class: "button", key: "save",
         onclick: () => save(`${fileName(item)}.json`, invocation(item), "application/json") }, "Save case"),
       report);
   }
 
   function drawChecks(view) {
+    const { report } = view;
+    const special = {};
+    if (report.casePackDigest === undefined) special.integrity = "The case file itself failed its integrity checks.";
+    else if (report.findings.some((item) => item.code === "MBCP_RAW_DIGEST_MISMATCH")) {
+      special.integrity = "At least one supplied file differs from what was sealed.";
+    }
+    if (!view.rulesAccepted) special.coverage = "Not assessed, because the case's evidence rules were not accepted for this review.";
     return h("section", null, h("h2", null, "What was checked"), h("ul", { class: "checks" },
       CHECKS.map(([area, label, text]) => {
         const status = view.report.status[area];
         const task = view.assuranceTasks.find((item) => item.area === area);
         return h("li", null, mark(status), h("div", null, h("strong", null, label),
-          h("p", null, text[status] ?? task?.action ?? RESULT[status])));
+          h("p", null, special[area] ?? text[status] ?? task?.action ?? RESULT[status])));
       })));
   }
 
@@ -500,7 +527,7 @@
     let last = null;
     for (const file of files) {
       try {
-        if (file.size > MAX_FILE_BYTES) throw new Error("It is larger than the desk can check.");
+        if (file.size > MAX_CASE_BYTES) throw new Error("It is larger than the desk can check.");
         const text = await file.text();
         let parsed;
         try { parsed = JSON.parse(text); } catch { throw new Error("It is not valid JSON."); }

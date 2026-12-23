@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { connect } from "node:net";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { renderDemo } from "../scripts/build-demo.mjs";
 import { createApiServer } from "../dist/api.js";
+import { createMandateBoundCasePack, sealEvidenceCoverageContract } from "../dist/casepack.js";
 import { parseCasePackInvocation } from "../dist/casepack-input.js";
 import { renderCaseReportText, textStyle } from "../dist/cli-text.js";
 import { CLI_EXIT, runCli } from "../dist/cli.js";
 import { createCaseDeskView } from "../dist/desk.js";
-import { createCaseReport, renderCaseReportHtml } from "../dist/report.js";
+import { createCaseReport, describeCaseReport, renderCaseReportHtml } from "../dist/report.js";
 import { buildSampleCase, encodeCasePackInvocation, SAMPLE_CASES } from "../dist/samples.js";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -77,7 +80,64 @@ test("rejected evidence rules leave every record unassessed instead of blaming o
   const desk = view("complete", (anchors) => ({ ...anchors, coveragePolicyDigest: `sha256:${"0".repeat(64)}` }));
   assert.equal(desk.report.valid, false);
   assert.match(desk.headline, /not the ones the reviewer expects/u);
+  assert.equal(desk.rulesAccepted, false);
   for (const item of desk.requirements) assert.match(item.explanation, /^Not assessed/u);
+});
+
+test("a record that is present never reads as missing or altered when only its checkpoint fails", () => {
+  const { casePack, anchors } = buildSampleCase("complete");
+  const report = createCaseReport(casePack, anchors);
+  const change = (status, matchedEnvelopes, findings = []) => describeCaseReport({
+    ...report, valid: false, findings,
+    coverage: report.coverage.map((item, index) => index === 0 ? { ...item, status, matchedEnvelopes } : item),
+  });
+  assert.equal(change("missing", 1), "One required record is incomplete.");
+  assert.equal(change("missing", 0), "One required record is missing.");
+  assert.equal(change("conflicting", 1, [{ code: "MBCP_CHECKPOINT_EQUIVOCATION", path: "$", message: "" }]),
+    "One record conflicts with other evidence in this case.");
+  assert.equal(change("conflicting", 1, [{ code: "MBCP_RAW_DIGEST_MISMATCH", path: "$", message: "" }]),
+    "One record does not match what was sealed.");
+
+  // The same split, from a real pack: the contract asks for a checkpoint that no source published.
+  const requirements = casePack.coverageContract.requirements.map((item) =>
+    item.requirementId === "requirement.receipt" ? { ...item, checkpointRequirement: "required", maxCheckpointAgeSeconds: 3_600 } : item);
+  const { contractDigest: _contract, ...contract } = casePack.coverageContract;
+  const { casePackDigest: _pack, ...rest } = casePack;
+  const coverageContract = sealEvidenceCoverageContract({ ...contract, requirements });
+  const desk = createCaseDeskView({
+    casePack: createMandateBoundCasePack({ ...rest, coverageContract }),
+    anchors: { ...anchors, coverageContractDigest: coverageContract.contractDigest },
+  });
+  assert.equal(desk.headline, "One required record is incomplete.");
+  assert.match(requirement(desk, "receipt").explanation, /^The record is present, but its source checkpoint/u);
+});
+
+test("an unreadable review date is reported and never treated as a verdict", () => {
+  const desk = view("complete", (anchors) => ({ ...anchors, asOf: "yesterday" }));
+  assert.equal(desk.headline, "The reviewer's own reference values could not be read.");
+  assert.equal(desk.rulesAccepted, false);
+  assert.equal(desk.report.assessedAt, "yesterday");
+});
+
+test("raw evidence decodes up to the documented size and stays canonical", () => {
+  const body = wire(buildSampleCase("complete"));
+  const decode = (bytesBase64) => parseCasePackInvocation({
+    ...body, anchors: { ...body.anchors, rawEvidence: [{ referenceId: "raw.receipt", bytesBase64 }] },
+  }).anchors.rawEvidence[0].bytes;
+  const limit = 6 * 1024 * 1024;
+  assert.equal(decode(Buffer.alloc(limit, 65).toString("base64")).byteLength, limit);
+  for (const bad of ["", "QQ", "QQ==\n", "Q Q=", "QR==", "QQ-_", Buffer.alloc(limit + 1).toString("base64")]) {
+    assert.throws(() => decode(bad), { code: "ALB_CASEPACK_INPUT" }, bad.slice(0, 8));
+  }
+});
+
+test("closing the service does not wait for a browser's spare connection", async () => {
+  const api = createApiServer({ desk: true });
+  const { host, port } = await api.listen();
+  const socket = connect(port, host);
+  await once(socket, "connect");
+  const closed = once(socket, "close");
+  await Promise.all([api.close(), closed]);
 });
 
 test("a case that is not a CasePack yields a view without inventing records", () => {

@@ -2,7 +2,7 @@ import type { CasePackStatus, MandateBoundCasePack } from "./casepack.js";
 import { rawSnapshots } from "./operator-review.js";
 import { actionForStatus, triageReport, type CaseAssessmentInput } from "./operator.js";
 import { createCaptureEvents, evidenceContext } from "./evidence-context.js";
-import { describeCaseReport } from "./report.js";
+import { describeCaseReport, type CaseReportCoverage } from "./report.js";
 
 /** Any of these leaves every requirement unassessed, whatever records were supplied. */
 const RULE_REJECTIONS: ReadonlySet<string> = new Set([
@@ -35,7 +35,8 @@ function describeDelay(milliseconds: number): string {
 }
 
 function explainRequirement(
-  status: CasePackStatus,
+  { status, matchedEnvelopes }: CaseReportCoverage,
+  minEnvelopes: number,
   rulesAccepted: boolean,
   records: readonly DeskRecord[],
 ): string {
@@ -48,18 +49,27 @@ function explainRequirement(
     case "conflicting":
       return records.some((item) => item.suppliedDigest !== null && !matchesSealedBytes(item))
         ? "The supplied file does not match the digest sealed in the case. One of them changed after the case was sealed."
-        : "The case holds commitments for this record that contradict each other.";
+        : records.some((item) => item.integrityStatus === "conflicting")
+          ? "The digests recorded for this record contradict another part of the case."
+          : "The source checkpoint for this record failed its check or contradicts another checkpoint.";
     case "missing":
+      if (matchedEnvelopes >= minEnvelopes) {
+        if (records.some((item) => item.integrityStatus === "missing")) {
+          return "The record is present, but the case does not hold an artifact that it refers to.";
+        }
+        return records.some((item) => !item.upstreamValid)
+          ? "The record is present, but its own source check did not pass."
+          : "The record is present, but its source checkpoint is absent, too old, unproven or declares a gap.";
+      }
       if (outside?.coverageFilter) {
         const { timing, outsideByMilliseconds } = outside.coverageFilter;
         return `A record exists, but it was captured ${describeDelay(outsideByMilliseconds)} ${
           timing === "after_window" ? "after its window closed" : "before its window opened"}, so it does not count.`;
       }
       if (wrongType !== undefined) return `A record exists, but its format (${wrongType.mediaType}) is not accepted for this requirement.`;
-      if (records.some((item) => !item.upstreamValid)) return "A record exists, but its own source check did not pass.";
       return records.length === 0
         ? "The case requires this record, and none was supplied."
-        : "Fewer records were supplied than the case requires.";
+        : `The case requires ${minEnvelopes} records, and ${matchedEnvelopes} can be counted.`;
     case "unknown":
       return records.some((item) => item.suppliedDigest === null)
         ? "The case names this file, but the file was not supplied. There is nothing to compare with its digest."
@@ -106,13 +116,15 @@ export function createCaseDeskView(input: CaseAssessmentInput) {
     globalCompleteness: "not-established" as const,
     sourceTruth: "unknown" as const,
     headline: describeCaseReport(report),
+    /** False when the evidence rules themselves were rejected, so no requirement was assessed. */
+    rulesAccepted,
     report,
     assuranceTasks: triageReport(report),
     requirements: report.coverage.map((item) => {
       const rule = declared.get(item.requirementId);
       return {
         ...item,
-        explanation: explainRequirement(item.status, rulesAccepted,
+        explanation: explainRequirement(item, rule?.minEnvelopes ?? 1, rulesAccepted,
           records.filter((record) => record.coverageFilter?.requirementId === item.requirementId)),
         action: actionForStatus(item.status),
         ...(rule === undefined ? {} : {
