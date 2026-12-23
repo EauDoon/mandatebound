@@ -84,6 +84,7 @@
   },
   "files": [
     "dist",
+    "desk",
     "schemas",
     "conformance",
     "rulebooks",
@@ -101,6 +102,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepare": "node scripts/prepare.mjs",
+    "desk": "npm run build && node dist/cli.js desk",
+    "desk:demo": "npm run build && node scripts/build-demo.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node scripts/lint.mjs",
     "licenses": "node scripts/check-licenses.mjs",
@@ -122,7 +126,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
-    "fast-check": "4.10.2",
+    "fast-check": "4.11.0",
     "typescript": "7.0.2"
   },
   "overrides": {

@@ -104,7 +104,10 @@ export function merchantAuthorization(checkout, pair, {
   return `${protectedSegment}..${signature.toString("base64url")}`;
 }
 
-export function makeUcpProfile(version = UCP_AP2_EVIDENCE_PROFILE.ucpVersion) {
+export function makeUcpProfile(
+  version = UCP_AP2_EVIDENCE_PROFILE.ucpVersion,
+  ap2Extension = UCP_AP2_EVIDENCE_PROFILE.ap2Extension,
+) {
   return {
     ucp: {
       version,
@@ -122,7 +125,7 @@ export function makeUcpProfile(version = UCP_AP2_EVIDENCE_PROFILE.ucpVersion) {
           spec: `https://ucp.dev/${version}/specification/checkout`,
           schema: `https://ucp.dev/${version}/schemas/shopping/checkout.json`,
         }],
-        "dev.ucp.shopping.ap2_mandate": [{
+        [ap2Extension]: [{
           version,
           spec: `https://ucp.dev/${version}/specification/ap2-mandates`,
           schema: `https://ucp.dev/${version}/schemas/shopping/ap2_mandate.json`,

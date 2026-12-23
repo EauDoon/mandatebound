@@ -48,6 +48,60 @@
         }
       }
     },
+    "/v1/casepacks/assess": {
+      "post": {
+        "operationId": "assessCasePack",
+        "tags": ["Verification"],
+        "summary": "Verify a CasePack and explain each required record",
+        "description": "Runs the same verifier as case-report. The caller owns the anchors. Accepts up to 17 MiB. No result is stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CasePackInvocation" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Desk view of the verification, including report.valid false for a case that needs review",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseDeskView" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "408": { "$ref": "#/components/responses/RequestTimeout" },
+          "413": { "$ref": "#/components/responses/BodyTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
+          "422": { "$ref": "#/components/responses/Unprocessable" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/v1/casepacks/report": {
+      "post": {
+        "operationId": "renderCasePackReport",
+        "tags": ["Verification"],
+        "summary": "Verify a CasePack and return a printable report",
+        "description": "The report is one self-contained HTML document. It holds no raw evidence.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CasePackInvocation" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Printable report",
+            "content": { "text/html": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "408": { "$ref": "#/components/responses/RequestTimeout" },
+          "413": { "$ref": "#/components/responses/BodyTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
+          "422": { "$ref": "#/components/responses/Unprocessable" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/v1/evaluations": {
       "post": {
         "operationId": "createEvaluation",
@@ -292,6 +346,41 @@
         "type": "object",
         "description": "Closed MandateBound evidence bundle. Stable wire-format identifiers retain the agent-liability protocol namespace. Detailed artifact schemas are distributed with the package.",
         "required": ["schemaVersion", "artifactId", "bundleId", "rootDigest", "manifest", "objects", "proofs"]
+      },
+      "CasePackInvocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["casePack", "anchors"],
+        "properties": {
+          "casePack": { "type": "object", "description": "MandateBoundCasePack/v1" },
+          "anchors": {
+            "type": "object",
+            "description": "Caller-owned verification anchors. Raw evidence bytes travel as base64.",
+            "required": ["asOf", "coveragePolicyDigest", "coverageContractDigest"],
+            "properties": {
+              "asOf": { "type": "string", "format": "date-time" },
+              "coveragePolicyDigest": { "type": "string" },
+              "coverageContractDigest": { "type": "string" }
+            }
+          }
+        }
+      },
+      "CaseDeskView": {
+        "type": "object",
+        "required": ["format", "legalEffect", "globalCompleteness", "sourceTruth", "headline", "rulesAccepted", "report", "assuranceTasks", "requirements", "records", "delegation"],
+        "properties": {
+          "format": { "const": "MandateBoundCaseDeskView/v1" },
+          "legalEffect": { "const": "not-determined" },
+          "globalCompleteness": { "const": "not-established" },
+          "sourceTruth": { "const": "unknown" },
+          "headline": { "type": "string" },
+          "rulesAccepted": { "type": "boolean" },
+          "report": { "type": "object", "description": "MandateBoundCaseReport/v1" },
+          "assuranceTasks": { "type": "array", "items": { "type": "object" } },
+          "requirements": { "type": "array", "items": { "type": "object" } },
+          "records": { "type": "array", "items": { "type": "object" } },
+          "delegation": { "type": ["object", "null"] }
+        }
       },
       "EvaluationCase": {
         "type": "object",

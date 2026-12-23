@@ -48,8 +48,10 @@ export {
   AP2_MANDATE_VCTS,
   AP2_RECEIPT_KINDS,
   AP2_V020_MANDATE_CHAIN_PROFILE,
+  UCP_2026_08_25_AP2_EVIDENCE_PROFILE,
   UCP_AP2_EVIDENCE_PROFILE,
 } from "./profile.js";
+export type { SupportedUcpVersion, UcpEvidenceProfile } from "./profile.js";
 
 export { UcpAp2ParseError } from "./parse-error.js";
 

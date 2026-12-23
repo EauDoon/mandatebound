@@ -84,7 +84,7 @@ const allowedExact = new Set([
   "SUMMARY.md",
   "package.json",
 ]);
-const allowedPrefixes = ["conformance/", "dist/", "docs/", "openapi/", "rulebooks/", "schemas/"];
+const allowedPrefixes = ["conformance/", "desk/", "dist/", "docs/", "openapi/", "rulebooks/", "schemas/"];
 const required = new Set([
   "DISCLAIMER.md",
   "LICENSE",
@@ -92,6 +92,9 @@ const required = new Set([
   "README.md",
   "SECURITY.md",
   "package.json",
+  "desk/desk.css",
+  "desk/desk.js",
+  "desk/index.html",
   "docs/ADOPTER_WORKFLOW.md",
   "docs/case-governance.md",
   "docs/evidence-atlas.html",

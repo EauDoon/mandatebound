@@ -315,9 +315,11 @@ export function verifyMandateBoundCasePack(
   } else if (
     contract.contractDigest !== anchors.coverageContractDigest
     || contract.policyDigest !== anchors.coveragePolicyDigest
-    || contract.nativeBundleRootDigest !== pack.nativeEvidenceBundle.rootDigest
   ) {
     addIssue(issues, "$.coverageContract", "MBCP_COVERAGE_PIN_MISMATCH", "Coverage contract does not match caller-owned pins");
+    coverageTrustStatus = "conflicting";
+  } else if (contract.nativeBundleRootDigest !== pack.nativeEvidenceBundle.rootDigest) {
+    addIssue(issues, "$.nativeEvidenceBundle.rootDigest", "MBCP_COVERAGE_PIN_MISMATCH", "Native evidence bundle is not the one the coverage contract names");
     coverageTrustStatus = "conflicting";
   } else if (
     timestampMillis(anchors.asOf) < timestampMillis(contract.validFrom)
