@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { renderDemo } from "../scripts/build-demo.mjs";
 import { createApiServer } from "../dist/api.js";
-import { createMandateBoundCasePack, sealEvidenceCoverageContract } from "../dist/casepack.js";
+import { createMandateBoundCasePack, sealEvidenceCoverageContract, sealProtocolEvidenceEnvelope } from "../dist/casepack.js";
 import { parseCasePackInvocation } from "../dist/casepack-input.js";
 import { renderCaseReportText, textStyle } from "../dist/cli-text.js";
 import { CLI_EXIT, runCli } from "../dist/cli.js";
@@ -94,9 +94,10 @@ test("a record that is present never reads as missing or altered when only its c
   assert.equal(change("missing", 1), "One required record is incomplete.");
   assert.equal(change("missing", 0), "One required record is missing.");
   assert.equal(change("conflicting", 1, [{ code: "MBCP_CHECKPOINT_EQUIVOCATION", path: "$", message: "" }]),
-    "One record conflicts with other evidence in this case.");
+    "One required record has conflicting evidence.");
+  // An altered extra record must not put the blame on the required one, whose file is intact.
   assert.equal(change("conflicting", 1, [{ code: "MBCP_RAW_DIGEST_MISMATCH", path: "$", message: "" }]),
-    "One record does not match what was sealed.");
+    "One required record has conflicting evidence.");
 
   // The same split, from a real pack: the contract asks for a checkpoint that no source published.
   const requirements = casePack.coverageContract.requirements.map((item) =>
@@ -110,6 +111,52 @@ test("a record that is present never reads as missing or altered when only its c
   });
   assert.equal(desk.headline, "One required record is incomplete.");
   assert.match(requirement(desk, "receipt").explanation, /^The record is present, but its source checkpoint/u);
+});
+
+test("an altered extra record is named even while its requirement is met", () => {
+  const { casePack, anchors } = buildSampleCase("complete");
+  const receipt = casePack.protocolEvidence.find((item) => item.envelopeId === "envelope.receipt");
+  const { envelopeDigest: _digest, ...fields } = receipt;
+  const extra = sealProtocolEvidenceEnvelope({
+    ...fields, envelopeId: "envelope.receipt-2", capturedAt: "2026-07-22T21:00:00.000Z",
+    rawEvidence: { ...fields.rawEvidence, reference: { ...fields.rawEvidence.reference, referenceId: "raw.receipt-2" } },
+  });
+  const { casePackDigest: _pack, ...rest } = casePack;
+  const desk = createCaseDeskView({
+    casePack: createMandateBoundCasePack({ ...rest, protocolEvidence: [...rest.protocolEvidence, extra] }),
+    anchors: { ...anchors, rawEvidence: [...anchors.rawEvidence, { referenceId: "raw.receipt-2", bytes: Buffer.from("forged") }] },
+  });
+  const row = requirement(desk, "receipt");
+  assert.equal(row.status, "satisfied");
+  assert.match(row.explanation, /another record for it does not count/u);
+  assert.equal(desk.headline, "Some supplied evidence does not match what was sealed.");
+  const status = Object.fromEntries(desk.records.map((item) => [item.envelopeId, item.status]));
+  assert.equal(status["envelope.receipt"], "satisfied");
+  assert.equal(status["envelope.receipt-2"], "conflicting");
+});
+
+test("a repeated raw evidence entry reaches the reader as a finding", () => {
+  const desk = view("complete", (anchors) => ({ ...anchors, rawEvidence: [...anchors.rawEvidence, anchors.rawEvidence[0]] }));
+  assert.equal(desk.report.valid, false);
+  assert.ok(desk.report.findings.some((item) => item.code === "MBCP_RAW_EVIDENCE_INVALID"));
+  assert.ok(desk.records.every((item) => item.status === "satisfied"));
+});
+
+test("a host that lowered the general limits keeps them on the CasePack routes", async () => {
+  const status = async (limits) => {
+    let result;
+    await withServer({ limits }, async (url) => {
+      result = (await fetch(`${url}/v1/casepacks/assess`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(wire(buildSampleCase("complete"))),
+      })).status;
+    });
+    return result;
+  };
+  assert.equal(await status({}), 200);
+  assert.equal(await status({ maxBodyBytes: 2_000 }), 413);
+  for (const limits of [{ maxJsonDepth: 4 }, { maxJsonNodes: 50 }]) assert.notEqual(await status(limits), 200);
+  assert.equal(await status({ maxJsonNodes: 50, maxCasePackJsonNodes: 250_000 }), 200);
 });
 
 test("an unreadable review date is reported and never treated as a verdict", () => {

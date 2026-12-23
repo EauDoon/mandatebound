@@ -102,7 +102,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "prepare": "npm run build",
+    "prepare": "node scripts/prepare.mjs",
     "desk": "npm run build && node dist/cli.js desk",
     "desk:demo": "npm run build && node scripts/build-demo.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",

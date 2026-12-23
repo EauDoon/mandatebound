@@ -81,6 +81,8 @@ export interface ApiLimits {
   readonly maxBodyBytes: number;
   /** Cap for the CasePack routes, whose documents carry the raw evidence. */
   readonly maxCasePackBodyBytes: number;
+  readonly maxCasePackJsonDepth: number;
+  readonly maxCasePackJsonNodes: number;
   readonly maxConcurrentRequests: number;
   readonly maxJsonDepth: number;
   readonly maxJsonNodes: number;
@@ -96,6 +98,8 @@ export interface ApiLimits {
 export const DEFAULT_API_LIMITS: ApiLimits = Object.freeze({
   maxBodyBytes: DEFAULT_STRICT_JSON_LIMITS.maxBytes,
   maxCasePackBodyBytes: CASEPACK_INPUT_LIMITS.maxBytes,
+  maxCasePackJsonDepth: CASEPACK_INPUT_LIMITS.maxDepth,
+  maxCasePackJsonNodes: CASEPACK_INPUT_LIMITS.maxNodes,
   maxConcurrentRequests: 16,
   maxJsonDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
   maxJsonNodes: DEFAULT_STRICT_JSON_LIMITS.maxNodes,
@@ -202,7 +206,15 @@ function resolveLimits(overrides: Partial<ApiLimits> | undefined): ApiLimits {
       }
     }
   }
-  const merged = { ...DEFAULT_API_LIMITS, ...overrides };
+  // A host that set a general cap keeps it on the CasePack routes unless it
+  // names a CasePack cap as well.
+  const merged = {
+    ...DEFAULT_API_LIMITS,
+    ...(overrides?.maxBodyBytes === undefined ? {} : { maxCasePackBodyBytes: overrides.maxBodyBytes }),
+    ...(overrides?.maxJsonDepth === undefined ? {} : { maxCasePackJsonDepth: overrides.maxJsonDepth }),
+    ...(overrides?.maxJsonNodes === undefined ? {} : { maxCasePackJsonNodes: overrides.maxJsonNodes }),
+    ...overrides,
+  };
   const limits: ApiLimits = {
     ...merged,
     maxJsonStringBytes: Math.min(
@@ -528,8 +540,8 @@ async function readCasePack(request: IncomingMessage, limits: ApiLimits): Promis
     ...limits,
     maxBodyBytes: limits.maxCasePackBodyBytes,
     maxJsonStringBytes: limits.maxCasePackBodyBytes,
-    maxJsonDepth: Math.max(limits.maxJsonDepth, CASEPACK_INPUT_LIMITS.maxDepth),
-    maxJsonNodes: Math.max(limits.maxJsonNodes, CASEPACK_INPUT_LIMITS.maxNodes),
+    maxJsonDepth: limits.maxCasePackJsonDepth,
+    maxJsonNodes: limits.maxCasePackJsonNodes,
   });
   try {
     return parseCasePackInvocation(value);
