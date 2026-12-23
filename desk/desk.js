@@ -340,7 +340,7 @@
     return item.supplied.has(referenceId) ? decode(item.supplied.get(referenceId)) : null;
   }
 
-  function drawFile(item, record) {
+  function drawFile(item, record, name) {
     const { referenceId } = record;
     const edit = item.files.get(referenceId);
     const bytes = bytesOf(item, referenceId);
@@ -378,7 +378,7 @@
       const shown = text.slice(0, MAX_TEXT);
       const at = edit?.at ?? null;
       const before = at === null ? null : new TextDecoder().decode(bytes.subarray(0, at)).length;
-      body = h("pre", { class: "bytes", tabindex: "0", "aria-label": "Supplied file" },
+      body = h("pre", { class: "bytes", tabindex: "0", "aria-label": name },
         before === null || before >= shown.length ? shown
           : [shown.slice(0, before), h("mark", null, shown.slice(before, before + 1)), shown.slice(before + 1)]);
       if (text.length > shown.length) hint = `The first ${MAX_TEXT.toLocaleString("en")} characters are shown.`;
@@ -386,8 +386,8 @@
     if (edit?.at !== undefined && edit.at !== null) {
       hint = "You changed one character in this copy, and the verifier ran again. Your original file is untouched.";
     }
-    return h("div", null,
-      h("div", { class: "bytes-head" }, h("h3", null, "Supplied file"), h("div", { class: "tools" }, buttons)),
+    return h("div", { class: "supplied" },
+      h("div", { class: "bytes-head" }, h("h3", null, name), h("div", { class: "tools" }, buttons)),
       body, hint === null ? null : h("p", { class: "hint" }, hint));
   }
 
@@ -423,7 +423,8 @@
         })),
       h("div", null, row.records.length === 0
         ? h("p", { class: "hint" }, "No record to show. Ask the source for it, then add it to the case.")
-        : row.records.map((record) => drawFile(item, record))));
+        : row.records.map((record) => drawFile(item, record,
+          row.records.length === 1 ? "Supplied file" : `File for ${record.envelopeId}`))));
   }
 
   // The whole case
