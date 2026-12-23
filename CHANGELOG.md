@@ -10,138 +10,168 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
-- `mandatebound desk` serves the evidence desk, a browser page over the CasePack verifier. It draws each required record against its capture window, compares sealed and supplied digests, re-checks an edited copy or another review date, opens your own case files and downloads a printable report. It listens on loopback only and stores nothing.
+## [2.2.0] - 2026-12-23
 
-- `mandatebound sample NAME` prints a synthetic input document for every kind of command: six cases with one cause each, a batch, an evaluation case and a native bundle.
+This release adds the evidence desk, a browser page that shows which record in a
+case failed its check and why. It also adds sample cases for every command,
+readable terminal output, offline case custody and two new evidence profiles.
 
-- `--format text` gives `case-report`, `simulate`, `desk` and `help` a plain-language view. On an interactive terminal, `help` and a bare `mandatebound` use it. Output through a pipe stays JSON.
-
-- The reference API adds `POST /v1/casepacks/assess` and `POST /v1/casepacks/report`. Their size, depth, node and string limits follow `case-report`; a host that lowered the general limits keeps those on the new routes. The library exports `createCaseDeskView`, the sample builders and the CasePack input decoder.
-
-- The UCP adapter pins UCP 2026-08-25 as a second release, chosen by the caller with `ucpVersion`. The default stays 2026-04-08. The TypeScript types of `profileId` and `ucpVersion` in the UCP profile and request results now cover both releases.
-
-- The HTML case report opens with the finding in plain language and has a new layout for screen, dark mode and paper. Its area names and statuses are now readable words.
-
-- Fixed: installing from Git produced a package without its compiled files or binaries. A `prepare` script now builds them.
-
-- Fixed: raw evidence above about 3 MiB in a CasePack document failed with an internal error, although the limit is 8 MiB of base64 for each entry.
-
-- Fixed: a reader that closed the pipe early, such as `head`, made the CLI crash with a stack trace.
-
-- Budget whole case reviews and identify individual changed evidence references in batch comparisons.
-
-- Group missing evidence by content and plan collection work under a search limit.
-
-- Offer a minimum search plan for shared formats and show changes in finding counts for retained cases in batch comparisons.
-
-- Collection bottlenecks group the remaining cases into compatible searches and retain isolated cases with their own filters.
-
-- When collection filters conflict, the operator report identifies the largest group that can still share one search and lists the remaining cases.
-
-- Capture timelines show which requirement applies, how far a capture fell outside its window and whether its media type was accepted.
-
-- Collection groups expose shared capture times and media types and flag incompatible searches.
-
-- Batch comparisons identify eligible evidence replaced under unchanged coverage counts.
-
-- Batch comparisons identify lost coverage requirements even when the aggregate status is unchanged. Existing exit codes and aggregate regression flags are preserved.
-
-- Operator bottlenecks retain each requirement's capture window and accepted media types. The new CSV worksheet includes cases with no reported unmet requirements and identifies unassessable packs.
-
-- Anchor comparisons report each assessment’s validity separately, including when the anchor values match.
-- Coverage, envelope and finding comparisons now explain why a pair cannot be compared. Comparable pairs keep their existing output.
-- Single and batch comparisons explain which case identifier or coverage digest prevents a comparison.
-- When a batch ID has an invalid format, the operator CLI identifies the original row and explains the accepted characters and length.
-- The operator CLI points to both original positions when a case ID repeats within one batch.
-- Operator batch input errors identify the array and original position of a malformed entry.
-- Batch comparisons show the assessment time and available pack digest for added and removed cases.
-
-- Cross-case dossiers no longer flag supplied references as extra when the case inventory is unavailable.
-
-- Anchor and batch comparisons now check sorted evidence metadata directly, avoiding two temporary JSON strings for every retained case.
-
-- The operator CLI skips two JSON conversions per paired row when comparing coverage and envelope reports.
-
-- Operator finding comparisons include both assessment times so reviewers can identify expirations on unchanged cases.
-
-- The operator findings report reuses each finding's grouping key for ties and sorts cases once across all groups.
-
-- The operator bottlenecks report orders cases once for all source and event groups, avoiding repeated serialization of case and requirement IDs.
-
-- Validity window reports reuse each expiry time and sort the original UTC timestamps directly. The report still distinguishes expiry from a positive fraction of a second remaining.
-
-- Capture timelines sort validated UTC timestamps directly, avoiding repeated date parsing while preserving millisecond order and the envelope ID tie-break.
-
-- Checkpoint reports group inclusion references in a single pass, preserving envelope order for each checkpoint and for the separate list of missing references.
-
-- The operator sources report groups requirements and counts envelopes in one pass through each list. Declared sources without evidence and undeclared sources still appear in sorted order.
-
-- Collection plans group evidence descriptors in one pass and preserve each reference’s consumers and status.
-
-- Case intake, refresh and handoff now assess an invocation once and reuse its evidence inventory for the receipt and collection requests. Each new invocation still verifies its own evidence.
-
-- Content reuse reports now use one case assessment for both the evidence inventory and the report summary.
-
-- Collection plans verify each case once and reuse the validated raw-evidence inventory when matching requests to supplied bytes.
-
-- Batch comparisons verify each case once per input side and reuse that assessment for the comparison. Cases retain their independently supplied anchors.
-
-### Added
-
-- Recover a separately confirmed historical custody prefix into a portable v1 backup when later revisions are missing or unreadable. Recovery preserves the original custody boundary and works with existing restore clients.
-
-- Advance a lagging custody directory from a verified backup using independent starting and target heads. The receiving desk keeps its original revision files and can retry each intervening transition.
-
-- Back up a local custody store with its original import boundary and restore historical request retries, ancestor review and subsequent writes in a fresh directory. Existing v1 cases and receipts are accepted.
-
-- Review the sequence of evidence changes since the last acknowledgment, bind a native v1 acknowledgment to the exact reviewed journal and verify it from a later confirmed export.
-
-- Review whether a receiving desk can rely on a frozen register choice against its own case journal and register. The report identifies a branch missing the choice snapshot even when its underlying decision still applies.
-
-- Compare two independently pinned receipt-decision registers, record the case owner’s choice between sibling copies and restore the selected v1 register from a verified handoff. Existing registers and decisions work directly.
-
-- Select an explicit successor for a receipt decision and let a receiving desk distinguish an active, superseded or unregistered choice against a pinned portable register. Existing v1 decision records remain usable.
-
-- Record the owner’s disposition of an unresolved receipt against a pinned journal and evidence assessment, then review its continuity against a later export. Existing receipts and case files are accepted directly.
-
-- Reconcile v1 custody receipts and lost action responses against a pinned portable journal. The offline report distinguishes adopted ancestors, verified alternative histories and outstanding recovery.
-
-- Local case custody imports an independently pinned governance journal, accepts one successor per revision, and supports exact retry and reviewer handoff after process interruption. The existing 2.2.0 portable case and receipt formats are accepted. See [local case custody](docs/case-governance.md#local-case-custody).
-
-## [2.2.0] - 2026-11-30
+Start it with `npx github:EauDoon/mandatebound desk`. On npm 12 or newer, use
+`npx --allow-git=root github:EauDoon/mandatebound desk`.
 
 ### Upgrading from 2.1.0
 
-Existing CasePacks and independent verification anchors are inputs to the new offline
-case workflow. Open a case from that evidence, retain the case file and keep its
-head digest separately for later review. Existing assessment receipts embed the
-package release. When verifying a 2.1.0 receipt with 2.2.0, inspect the reported
-release difference and retain both receipts if you re-issue it.
+2.2.0 is a minor release: no command, flag, library export, schema document or
+protocol version is removed or renamed. Check these points:
+
+- Operator assessment receipts embed the package release, so a receipt made by
+  2.1.0 reports a `releaseVersion` difference under 2.2.0. Review and re-issue it,
+  and retain both; the difference is not evidence of tampering.
+- The HTML case report has new markup. Code that parses that HTML needs a check.
+  The JSON report keeps its fields.
+- A CasePack whose native bundle is not the one its coverage contract names still
+  reports `MBCP_COVERAGE_PIN_MISMATCH`. The issue path is now
+  `$.nativeEvidenceBundle.rootDigest`, and the message names the bundle.
+- On an interactive terminal, `help` and a bare `mandatebound` print readable
+  text. Output through a pipe stays JSON.
+- The TypeScript types of `profileId` and `ucpVersion` in the UCP profile and
+  request results now cover two UCP releases. The default stays 2026-04-08.
+- The conformance declaration moves to `conformance/v2.2/capabilities.json`. The
+  2.1.0 declaration remains retrievable from the `v2.1.0` tag and release tarball.
+
+Existing CasePacks and independent verification anchors are inputs to the new
+offline case workflow. Open a case from that evidence, retain the case file and
+keep its head digest separately for later review.
 
 ### Added
 
-- Operators can open a case, refresh its evidence, record assignments, requests, disputes
-  and reviewed dispositions, and replay the case history for handoff.
-- The [2.2 capability declaration](conformance/v2.2/capabilities.json) lists the
-  offline governance profile and its conformance fixtures.
+Evidence desk and first use:
 
-### Improvements
+- `mandatebound desk` serves the evidence desk, a browser page over the CasePack
+  verifier. It draws each required record against its capture window, compares
+  sealed and supplied digests, re-checks an edited copy or another review date,
+  opens your own case files and downloads a printable report. It listens on
+  loopback only and stores nothing.
+- `mandatebound sample NAME` prints a synthetic input document for every kind of
+  command: six cases with one cause each, a batch, an evaluation case and a native
+  bundle.
+- `--format text` gives `case-report`, `simulate`, `desk` and `help` a
+  plain-language view.
+- The reference API adds `POST /v1/casepacks/assess` and
+  `POST /v1/casepacks/report`. Their size, depth, node and string limits follow
+  `case-report`; a host that lowered the general limits keeps those on the new
+  routes. The library exports `createCaseDeskView`, the sample builders and the
+  CasePack input decoder.
+- `-h` is an alias for `--help`, as the first argument or after a command.
 
-- Add `verifiable-intent verify` and `verifyVerifiableIntentChain` for one preserved Verifiable Intent v0.1 chain, pinned to reference commit `356c29635f1c44df7de02edb58699ca9f29bece6`. It verifies Immediate and Autonomous chains with one mandate pair against pinned keys at the presentation instant, over the exact received segments, and evaluates disclosed open-mandate constraints as `satisfied`, `violated` or `not_evaluable`. Merchants and payees match by `id` only, budget and recurrence constraints are reported as network enforced, and the report never carries a presentation, holder data or an instrument identifier. Golden Immediate and Autonomous chains generated by the reference SDK, which its own verifier passed, are in the conformance suite.
-- Add `ap2-dispute packet` and `buildAp2DisputeResponsePacket`. For one dispute category (`not_authorized`, `not_received` or `not_as_described`), the packet marks each fact a card-absent dispute response may need as `supported`, `contradicted`, `not_established` or `outside_pack`, and lists the artifact digests to cite. It carries Visa and Mastercard reason codes as reference labels only, never chooses a reason code, and keeps the dispute outcome and legal effect not determined. `renderAp2DisputeResponsePacketMarkdown` prints it for a case file.
-- Ship an offline evidence atlas with source-linked module dependencies, three workflow views, JSON route exports, and a comparison of the documented synthetic outcomes.
-- Add findings and envelope metadata CSV exports. Each carries the assessment status and assurance boundaries even for an empty collection.
-- Normalize Unicode line and paragraph separators in single-line Markdown report fields.
-- Include native-bundle verification and trust-check counts in HTML and Markdown reports, and preserve per-envelope evidence results in Markdown exports.
-- Accept `-h` as an alias for `--help`, as the first argument or after a command.
+Evidence profiles:
+
+- The UCP adapter pins UCP 2026-08-25 as a second release, chosen by the caller
+  with `ucpVersion`.
+- `verifiable-intent verify` and `verifyVerifiableIntentChain` verify one preserved
+  Verifiable Intent v0.1 chain, pinned to reference commit
+  `356c29635f1c44df7de02edb58699ca9f29bece6`. They check Immediate and Autonomous
+  chains with one mandate pair against pinned keys at the presentation instant,
+  over the exact received segments, and evaluate disclosed open-mandate constraints
+  as `satisfied`, `violated` or `not_evaluable`. Merchants and payees match by `id`
+  only, budget and recurrence constraints are reported as network enforced, and the
+  report never carries a presentation, holder data or an instrument identifier.
+  Golden Immediate and Autonomous chains generated by the reference SDK, which its
+  own verifier passed, are in the conformance suite.
+- `ap2-dispute packet` and `buildAp2DisputeResponsePacket` prepare one dispute
+  category (`not_authorized`, `not_received` or `not_as_described`). The packet
+  marks each fact a card-absent dispute response may need as `supported`,
+  `contradicted`, `not_established` or `outside_pack`, and lists the artifact
+  digests to cite. It carries Visa and Mastercard reason codes as reference labels
+  only, never chooses a reason code, and keeps the dispute outcome and legal effect
+  not determined. `renderAp2DisputeResponsePacketMarkdown` prints it for a case file.
+
+Offline cases and custody:
+
+- Open a case, refresh its evidence, record assignments, requests, disputes and
+  reviewed dispositions, and replay the case history for handoff.
+- Import an independently pinned governance journal into local custody. The store
+  accepts one successor per revision, and supports exact retry and reviewer handoff
+  after process interruption.
+- Reconcile custody receipts and lost action responses against a pinned portable
+  journal. The offline report distinguishes adopted ancestors, verified alternative
+  histories and outstanding recovery.
+- Record the owner's disposition of an unresolved receipt, select an explicit
+  successor for it, and review its continuity against a later export. A receiving
+  desk can distinguish an active, superseded or unregistered choice.
+- Compare two independently pinned receipt-decision registers, record the case
+  owner's choice between sibling copies, restore the selected register from a
+  verified handoff, and review whether a receiving desk can rely on that choice.
+- Review the sequence of evidence changes since the last acknowledgment, bind an
+  acknowledgment to the exact reviewed journal and verify it from a later export.
+- Back up a local custody store with its original import boundary and restore it in
+  a fresh directory. Advance a lagging store from a verified backup, or recover a
+  separately confirmed prefix when later revisions are missing or unreadable.
+
+Operator reports:
+
+- Group missing evidence by content, plan collection work under a search limit, and
+  offer a minimum search plan for shared formats.
+- Collection bottlenecks keep each requirement's capture window and accepted media
+  types, group cases into compatible searches, and identify the largest group that
+  can share one search when filters conflict. A CSV worksheet includes cases with no
+  reported unmet requirements and identifies unassessable packs.
+- `operator queue --task-budget N` adds a `taskBudget` that takes whole cases in queue
+  order until the next one does not fit, and lists the deferred cases.
+- Capture timelines show which requirement applies, how far a capture fell outside
+  its window and whether its media type was accepted.
+- Batch comparisons identify individual changed evidence references, lost coverage
+  requirements, eligible evidence replaced under unchanged counts and changes in
+  finding counts. They show assessment times and pack digests, and explain why a
+  pair cannot be compared. Existing exit codes and regression flags are preserved.
+- Findings and envelope metadata CSV exports carry the assessment status and
+  assurance boundaries even for an empty collection.
+- HTML and Markdown reports include native-bundle verification and trust-check
+  counts, and Markdown exports preserve per-envelope evidence results.
+- An offline evidence atlas shows source-linked module dependencies, three workflow
+  views, JSON route exports and the documented synthetic outcomes.
+
+### Changed
+
+- The HTML case report opens with the finding in plain language and has a new layout
+  for screen, dark mode and paper. Its area names and statuses are now readable words.
+- Operator batch errors name the original row or array position, the accepted
+  characters and length of a batch ID, and both positions of a repeated case ID.
+- Intake, refresh, handoff, collection, content reuse and batch commands assess each
+  invocation once and reuse the result. Operator reports sort and group in fewer
+  passes, with their documented order unchanged.
 
 ### Fixed
 
-- Clarify empty HTML and Markdown coverage results. A failed assessment without coverage rows no longer displays a reassuring zero-review count. JSON and CSV formats remain unchanged.
-- Validate an appeal's first filing with the same replay rules as later events before storing it. Store verification and JSONL reopen now also reject previously stored filings that appeal replay marks conflicted.
-- Keep CasePack `delegationStatus` and `externalTrustStatus` as `unknown` when the caller's `asOf` anchor is not a canonical timestamp. The window checks used to run on the rejected instant, and an unparseable one reported both as `satisfied`. `valid` was already `false` in this case and stays `false`; no delegation or external trust expiry finding is derived from a rejected instant.
-- Report `remainingSeconds` in `operator windows` (`inspectCaseValidityWindows`) as whole seconds rounded down. An `asOf` with nonzero milliseconds used to produce a fraction, which the package's own strict JSON reader and canonical form reject.
-- Render control and invisible Unicode format characters visibly in Markdown exports to prevent terminal control and bidirectional display spoofing; signed evidence and replay bytes are unchanged.
+- Installing from Git produced a package without its compiled files or binaries. A
+  `prepare` script now builds them.
+- Raw evidence above about 3 MiB in a CasePack document failed with an internal
+  error, although the limit is 8 MiB of base64 for each entry.
+- The reference API answered 403 to browsers on port 80 and on IPv4-mapped IPv6
+  addresses.
+- A reader that closed the pipe early, such as `head`, made the CLI crash with a
+  stack trace.
+- An appeal's first filing is validated with the same replay rules as later events
+  before it is stored. Store verification and JSONL reopen now also reject previously
+  stored filings that appeal replay marks conflicted.
+- CasePack `delegationStatus` and `externalTrustStatus` stay `unknown` when the
+  caller's `asOf` anchor is not a canonical timestamp. The window checks used to run
+  on the rejected instant, and an unparseable one reported both as `satisfied`.
+  `valid` was already `false` in this case and stays `false`; no delegation or
+  external trust expiry finding is derived from a rejected instant.
+- `remainingSeconds` in `operator windows` (`inspectCaseValidityWindows`) is whole
+  seconds rounded down. An `asOf` with nonzero milliseconds used to produce a
+  fraction, which the package's own strict JSON reader and canonical form reject.
+- Empty HTML and Markdown coverage results are explicit. A failed assessment without
+  coverage rows no longer displays a reassuring zero-review count.
+- Cross-case dossiers no longer flag supplied references as extra when the case
+  inventory is unavailable.
+
+### Security
+
+- Markdown exports render control, line-separator and invisible Unicode format
+  characters visibly, to prevent terminal control and bidirectional display spoofing.
+  Signed evidence and replay bytes are unchanged.
 
 ## [2.1.0] - 2026-10-30
 
