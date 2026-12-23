@@ -262,7 +262,7 @@ function ordered<T>(groups: Map<string, T[]>): [string, T[]][] {
 }
 
 /** Reconcile declared evidence metadata across separately evaluated inputs. Never retrieves bytes. */
-export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
+export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[], includeCollection = false) {
   const batch = assessCases(inputs); // Every source is assessed once, against its own anchors.
   const reports = new Map(batch.cases.map(({ id, report }) => [id, report]));
   const packs = new Map<string, string[]>();
@@ -270,6 +270,10 @@ export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
   const cohorts = new Map<string, string[]>();
   const byReference = new Map<string, Occurrence[]>();
   const byContent = new Map<string, Occurrence[]>();
+  const requests = new Map<string, {
+    expectedDigest: string; expectedBytes: number;
+    missing: Occurrence[]; mismatched: Occurrence[]; matching: Occurrence[];
+  }>();
   const missing: Occurrence[] = [], mismatched: Occurrence[] = [];
   const extra: {caseId: string; referenceId: string}[] = [];
   const unavailable: string[] = [], invalid: string[] = [];
@@ -296,6 +300,18 @@ export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
       const occurrence = { caseId: input.id, envelopeId: row.envelopeId, referenceId: row.referenceId, expectedDigest: row.expectedDigest };
       addToGroup(byContent, row.expectedDigest, occurrence);
       addToGroup(byReference, row.referenceId, occurrence);
+      if (includeCollection) {
+        const key = JSON.stringify([row.expectedDigest, row.expectedBytes]);
+        let request = requests.get(key);
+        if (!request) {
+          request = { expectedDigest: row.expectedDigest, expectedBytes: row.expectedBytes,
+            missing: [], mismatched: [], matching: [] };
+          requests.set(key, request);
+        }
+        if (!row.supplied) request.missing.push(occurrence);
+        else if (!row.matches) request.mismatched.push(occurrence);
+        else request.matching.push(occurrence);
+      }
       if (!row.supplied) missing.push(occurrence);
       else if (!row.matches) mismatched.push(occurrence);
     }
@@ -316,5 +332,8 @@ export function createCrossCaseDossier(inputs: readonly NamedCaseAssessment[]) {
       .map(([digest, occurrences]) => ({ digest, occurrences })),
     referenceCollisions, missing, mismatched, extra };
   // Metadata (including IDs and digests) can still be sensitive. Not a signature or an evidence pin.
-  return { ...material, dossierDigest: sha256Bytes(canonicalBytes(material, CASEPACK_CANONICAL_LIMITS)) };
+  const dossierDigest = sha256Bytes(canonicalBytes(material, CASEPACK_CANONICAL_LIMITS));
+  // This optional worksheet is separate from the original dossier digest.
+  const collection = [...requests.values()].filter(item => item.missing.length || item.mismatched.length);
+  return { ...material, dossierDigest, ...(includeCollection ? { collection } : {}) };
 }
