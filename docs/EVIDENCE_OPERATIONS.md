@@ -237,3 +237,23 @@ regression or context drift was detected. Exit 3 means invalid or incomparable i
 exit 5 flags removals, aggregate regressions or context drift (including invalid
 current cases when a comparable regression was identified). Additions are retained
 without being labeled regressions. No command mutates either input or persisted state.
+
+## Plan collection work across cases
+
+Run `mandatebound operator dossier --input cases.json --collection` for one
+worksheet entry per expected digest and byte length needing attention.
+For each entry, `missing` and `mismatched` identify the affected case,
+envelope and reference. The `matching` list names supplied matches for
+manual review. No bytes are transferred. A match does not establish origin,
+permission to share or case validity. The optional worksheet is outside
+the original dossier digest. Keep the original input to regenerate it.
+
+Run `mandatebound operator bottlenecks --input cases.json --max-searches 1`
+to plan the first search. The JSON report uses each group's minimum plan
+when available and its ordinary search plan otherwise. It selects larger
+groups of listed requirements first, breaking ties in report order.
+`allListedRequirementsPlanned` identifies cases whose entire listed workload
+is in the selection. A case with nothing listed is omitted. Review
+`unassessableCaseIds` separately. A zero limit keeps all searches pending.
+The limit counts searches, not individual records or completed cases.
+No retrieval runs and the original exit status remains in force.

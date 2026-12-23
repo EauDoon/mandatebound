@@ -72,7 +72,7 @@ import { reconcileCustodyReceipts } from "./custody-reconciliation.js";
 import { advanceCustody, backupCustody, recoverCustodyPrefix, restoreCustody, initializeCustody, transactCustody, reviewCustody, exportCustody } from "./case-custody.js";
 import { openGovernanceCase, actOnGovernanceCase, refreshGovernanceCase, handoffGovernanceCase, GovernanceError } from "./case-governance.js";
 import { auditJsonlStore } from "./store-audit.js";
-import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, renderCollectionBottlenecksCsv, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
+import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, budgetCollectionSearches, renderCollectionBottlenecksCsv, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
 import type { StoreCheckpoint } from "./store.js";
 import { ReviewInputError, reviewExternalEvidence } from "./review.js";
 import { SIMULATION_SCENARIOS, simulateScenario } from "./simulator.js";
@@ -162,8 +162,9 @@ const VALUE_OPTIONS = new Set([
   "--expected-pack-digest",
   "--category",
   "--expected-receipt-digest",
+  "--max-searches",
 ]);
-const FLAG_OPTIONS = new Set(["--help", "--version"]);
+const FLAG_OPTIONS = new Set(["--help", "--version", "--collection"]);
 const MAX_CLI_INPUT_BYTES = 4 * 1024 * 1024;
 const MAX_AP2_CLI_INPUT_BYTES = 17 * 1024 * 1024;
 const MAX_CASEPACK_CLI_INPUT_BYTES = 17 * 1024 * 1024;
@@ -1202,6 +1203,8 @@ export async function runCli(
       case "operator": {
         const invocation = requireSubcommandInput(args, OPERATOR_ACTIONS);
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
+          : invocation.action === "dossier" ? ["input", "collection"]
+          : invocation.action === "bottlenecks" ? ["input", "max-searches"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, ["queue", "bottlenecks"].includes(invocation.action) ? ["json", "csv"] : ["json"]);
         if (invocation.action === "review-choice-handoff") {
@@ -1415,14 +1418,20 @@ export async function runCli(
             return queue.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
           }
           if (invocation.action === "dossier") {
-            const result = createCrossCaseDossier(cases);
+            const result = createCrossCaseDossier(cases, args.options["collection"] === true);
             writeJson(stdout, { ok: result.valid && !result.needsReview, result });
             return !result.valid ? CLI_EXIT.INVALID : result.needsReview ? CLI_EXIT.CONFLICT : CLI_EXIT.SUCCESS;
           }
           if (invocation.action === "bottlenecks") {
+            const max = args.options["max-searches"];
+            if (max !== undefined && (format !== "json" || typeof max !== "string" || !/^(0|[1-9][0-9]*)$/.test(max)
+              || !Number.isSafeInteger(Number(max)))) {
+              throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Use --max-searches with a nonnegative integer and JSON output.");
+            }
             const report = findBatchCollectionBottlenecks(cases);
             if (format === "csv") stdout.write(renderCollectionBottlenecksCsv(report));
-            else writeJson(stdout, { ok: report.valid, result: report });
+            else writeJson(stdout, { ok: report.valid, result: max === undefined ? report
+              : { ...report, searchBudget: budgetCollectionSearches(report, Number(max)) } });
             return report.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
           }
           const result = invocation.action === "findings" ? summarizeBatchFindings(cases) : assessCases(cases);
