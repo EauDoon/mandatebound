@@ -136,6 +136,26 @@ export function createCaseReviewQueue(inputs: readonly NamedCaseAssessment[]) {
       highPriority: cases.filter((item) => item.priority === "high").length }, cases };
 }
 
+/** Plan whole reviews in queue order. Never skip an urgent case to fill spare capacity. */
+export function budgetCaseReviews(queue: ReturnType<typeof createCaseReviewQueue>, limit: number) {
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("Expected a nonnegative task budget.");
+  const work = queue.cases.filter(item => item.needsReview).map(item => ({
+    id: item.id, priority: item.priority,
+    assurance: item.assuranceTasks.length, requirements: item.requirements.length,
+    tasks: Math.max(1, item.assuranceTasks.length + item.requirements.length),
+  }));
+  let remaining = limit;
+  let count = 0;
+  for (const item of work) {
+    if (item.tasks > remaining) break;
+    remaining -= item.tasks;
+    count++;
+  }
+  const deferred = work.slice(count);
+  return { limit, plannedTasks: limit - remaining, remaining, selected: work.slice(0, count), deferred,
+    additionalTasksForNext: deferred[0] ? deferred[0].tasks - remaining : 0 };
+}
+
 /** Presentation only; rows include ready cases even when they have no tasks. */
 export function renderCaseReviewQueueCsv(queue: ReturnType<typeof createCaseReviewQueue>): string {
   const rows: (string | number)[][] = [["id", "casePackDigest", "assessedAt", "verification", "priority", "kind", "item", "status", "action", "legalEffect"]];
