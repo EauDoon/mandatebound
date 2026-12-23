@@ -10,6 +10,8 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- Budget whole case reviews and identify individual changed evidence references in batch comparisons.
+
 - Group missing evidence by content and plan collection work under a search limit.
 
 - Offer a minimum search plan for shared formats and show changes in finding counts for retained cases in batch comparisons.

@@ -381,6 +381,19 @@ export function summarizeBatchFindings(inputs: readonly NamedCaseAssessment[]) {
     note: "Frequency prioritizes investigation only. Matching issue identities do not establish a common cause." };
 }
 
+function rawEvidenceChanges(context: ReturnType<typeof compareAnchorMetadata>) {
+  const before = new Map(context.old.rawEvidence.map(row => [row.referenceId, row]));
+  const after = new Map(context.current.rawEvidence.map(row => [row.referenceId, row]));
+  return [...new Set([...before.keys(), ...after.keys()])].sort().flatMap(referenceId => {
+    const previous = before.get(referenceId);
+    const next = after.get(referenceId);
+    if (previous && next && previous.digest === next.digest && previous.byteLength === next.byteLength) return [];
+    return [{ referenceId, change: !previous ? "added" as const : !next ? "removed" as const : "replaced" as const,
+      before: previous ? { digest: previous.digest, byteLength: previous.byteLength } : null,
+      after: next ? { digest: next.digest, byteLength: next.byteLength } : null }];
+  });
+}
+
 /** Match caller-owned case IDs and preserve omissions instead of treating them as resolved. */
 export function compareCaseBatches(before: readonly NamedCaseAssessment[], after: readonly NamedCaseAssessment[]) {
   const left = assessCases(before);
@@ -394,7 +407,7 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
     const next = current.get(id);
     const assessment = previous && next
       ? compareAssessmentReports(previous.report, previous.anchors, next.report, next.anchors) : null;
-    const contextChanges = previous && next ? compareAnchorMetadata(previous.anchors, next.anchors).changes : [];
+    const context = previous && next ? compareAnchorMetadata(previous.anchors, next.anchors) : null;
     // Retained cases already carry both snapshots in their comparison.
     const single = previous && next ? undefined : (previous ?? next)?.report;
     return { id, change: previous === undefined ? "added" : next === undefined ? "removed" : "retained",
@@ -408,7 +421,8 @@ export function compareCaseBatches(before: readonly NamedCaseAssessment[], after
         ? envelopeChanges(previous.report, next.report) : null,
       findingChanges: previous && next && assessment?.comparable
         ? findingChanges(previous.report, next.report) : null,
-      contextChanges, assessment };
+      rawEvidenceChanges: context && assessment?.comparable ? rawEvidenceChanges(context) : null,
+      contextChanges: context?.changes ?? [], assessment };
   });
   const hasRegression = cases.some((item) => item.regression);
   const hasCoverageRegression = cases.some((item) => item.coverageChanges?.some((change) => change.regression));

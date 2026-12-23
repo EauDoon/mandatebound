@@ -257,3 +257,21 @@ is in the selection. A case with nothing listed is omitted. Review
 `unassessableCaseIds` separately. A zero limit keeps all searches pending.
 The limit counts searches, not individual records or completed cases.
 No retrieval runs and the original exit status remains in force.
+
+## Allocate review work and inspect changes
+
+Use `operator queue --input batch.json --task-budget 5` for a JSON
+`taskBudget` alongside the full queue. Count one task per assurance action
+and outstanding requirement. A case needing review without listed tasks
+uses one slot for assessment. Ready cases cost nothing. The plan takes
+whole cases in queue order and stops at the first case that cannot fit.
+Read `deferred` and `additionalTasksForNext` to size the next review.
+A budget of zero defers every case needing work. The plan changes neither
+verification results nor exit codes. It does not estimate time.
+
+For each comparable retained case, `operator batch-diff` lists
+`rawEvidenceChanges` by reference ID. An addition has no earlier metadata,
+a removal has no later metadata and a replacement shows both digests and
+byte counts. An empty list indicates unchanged supplied bodies. A null
+value indicates that the case lacks a comparable pair. This comparison
+does not establish the truth or completeness of any submission.
