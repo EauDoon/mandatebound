@@ -117,6 +117,9 @@ export function describeCaseReport(report: MandateBoundCaseReport): string {
   if (report.casePackDigest === undefined) return "This case file could not be verified.";
   const codes = new Set(report.findings.map((item) => item.code));
   if (codes.has("MBCP_ANCHOR_INVALID")) return "The reviewer's own reference values could not be read.";
+  if (report.findings.some((item) => item.code === "MBCP_COVERAGE_PIN_MISMATCH" && item.path === "$.nativeEvidenceBundle.rootDigest")) {
+    return "The case holds a different evidence bundle from the one its rules name.";
+  }
   if (codes.has("MBCP_COVERAGE_PIN_MISMATCH")) return "The case's evidence rules are not the ones the reviewer expects.";
   if (codes.has("MBCP_COVERAGE_EXPIRED")) return "The case's evidence rules were not in force on the review date.";
   const total = (status: CasePackStatus): number => report.coverage.filter((item) => item.status === status).length;

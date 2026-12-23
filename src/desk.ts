@@ -62,23 +62,25 @@ function explainRequirement(
   if (!rulesAccepted) return "Not assessed, because the case's evidence rules were not accepted for this review.";
   const outside = records.find((item) => item.coverageFilter !== null && item.coverageFilter.timing !== "within_window");
   const wrongType = records.find((item) => item.coverageFilter?.mediaTypeAccepted === false);
+  // The verifier reads a requirement from these alone, so only they can explain its status.
+  const counted = records.filter((item) => item.coverageFilter?.timing === "within_window" && item.coverageFilter.mediaTypeAccepted);
   switch (status) {
     case "satisfied":
       return records.every((item) => item.status === "satisfied")
         ? "Captured inside its window, and the supplied file matches its sealed digest."
         : "The case holds enough good records here, but another record for it does not count. Each one is listed below.";
     case "conflicting":
-      return records.some((item) => item.suppliedDigest !== null && !matchesSealedBytes(item))
+      return counted.some((item) => item.suppliedDigest !== null && !matchesSealedBytes(item))
         ? "The supplied file does not match the digest sealed in the case. One of them changed after the case was sealed."
-        : records.some((item) => item.integrityStatus === "conflicting")
+        : counted.some((item) => item.integrityStatus === "conflicting")
           ? "The digests recorded for this record contradict another part of the case."
           : "The source checkpoint for this record failed its check or contradicts another checkpoint.";
     case "missing":
       if (matchedEnvelopes >= minEnvelopes) {
-        if (records.some((item) => item.integrityStatus === "missing")) {
+        if (counted.some((item) => item.integrityStatus === "missing")) {
           return "The record is present, but the case does not hold an artifact that it refers to.";
         }
-        return records.some((item) => !item.upstreamValid)
+        return counted.some((item) => !item.upstreamValid)
           ? "The record is present, but its own source check did not pass."
           : "The record is present, but its source checkpoint is absent, too old, unproven or declares a gap.";
       }
@@ -92,7 +94,7 @@ function explainRequirement(
         ? "The case requires this record, and none was supplied."
         : `The case requires ${minEnvelopes} records, and ${matchedEnvelopes} can be counted.`;
     case "unknown":
-      return records.some((item) => item.suppliedDigest === null)
+      return counted.some((item) => item.suppliedDigest === null)
         ? "The case names this file, but the file was not supplied. There is nothing to compare with its digest."
         : "The supplied evidence is not enough to establish this result.";
     case "unsupported":

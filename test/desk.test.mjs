@@ -7,7 +7,8 @@ import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { renderDemo } from "../scripts/build-demo.mjs";
-import { createApiServer } from "../dist/api.js";
+import { createApiServer, hostHeaderFor } from "../dist/api.js";
+import { createEvidenceBundle } from "../dist/bundle.js";
 import { createMandateBoundCasePack, sealEvidenceCoverageContract, sealProtocolEvidenceEnvelope } from "../dist/casepack.js";
 import { parseCasePackInvocation } from "../dist/casepack-input.js";
 import { renderCaseReportText, textStyle } from "../dist/cli-text.js";
@@ -15,6 +16,7 @@ import { CLI_EXIT, runCli } from "../dist/cli.js";
 import { createCaseDeskView } from "../dist/desk.js";
 import { createCaseReport, describeCaseReport, renderCaseReportHtml } from "../dist/report.js";
 import { buildSampleCase, encodeCasePackInvocation, SAMPLE_CASES } from "../dist/samples.js";
+import { buildScenario } from "../dist/simulator.js";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const wire = (sample) => JSON.parse(JSON.stringify(encodeCasePackInvocation(sample)));
@@ -157,6 +159,50 @@ test("a host that lowered the general limits keeps them on the CasePack routes",
   assert.equal(await status({ maxBodyBytes: 2_000 }), 413);
   for (const limits of [{ maxJsonDepth: 4 }, { maxJsonNodes: 50 }]) assert.notEqual(await status(limits), 200);
   assert.equal(await status({ maxJsonNodes: 50, maxCasePackJsonNodes: 250_000 }), 200);
+  assert.equal(await status({ maxJsonStringBytes: 40 }), 413);
+  assert.equal(await status({ maxJsonStringBytes: 40, maxCasePackJsonStringBytes: 65_536 }), 200);
+});
+
+test("the boundary expects the host spelling that clients send", () => {
+  assert.equal(hostHeaderFor("127.0.0.1", 4310), "127.0.0.1:4310");
+  assert.equal(hostHeaderFor("127.0.0.1", 80), "127.0.0.1");
+  assert.equal(hostHeaderFor("::1", 4310), "[::1]:4310");
+  assert.equal(hostHeaderFor("::ffff:127.0.0.1", 4310), "[::ffff:7f00:1]:4310");
+});
+
+test("a swapped evidence bundle is named apart from rejected evidence rules", () => {
+  const { casePack, anchors } = buildSampleCase("complete");
+  const { casePackDigest: _pack, ...rest } = casePack;
+  const { evidenceBundle: _embedded, ...native } = buildScenario("model_vendor").input;
+  const swapped = createEvidenceBundle(native);
+  const desk = createCaseDeskView({ casePack: createMandateBoundCasePack({ ...rest, nativeEvidenceBundle: swapped }), anchors });
+  assert.equal(desk.headline, "The case holds a different evidence bundle from the one its rules name.");
+  assert.equal(desk.rulesAccepted, false);
+  const pinned = createCaseDeskView({ casePack, anchors: { ...anchors, coveragePolicyDigest: `sha256:${"0".repeat(64)}` } });
+  assert.equal(pinned.headline, "The case's evidence rules are not the ones the reviewer expects.");
+});
+
+test("a late altered record does not explain a requirement that failed on its checkpoint", () => {
+  const { casePack, anchors } = buildSampleCase("complete");
+  const receipt = casePack.protocolEvidence.find((item) => item.envelopeId === "envelope.receipt");
+  const { envelopeDigest: _digest, ...fields } = receipt;
+  const late = sealProtocolEvidenceEnvelope({
+    ...fields, envelopeId: "envelope.receipt-2", capturedAt: "2026-07-22T23:30:00.000Z",
+    rawEvidence: { ...fields.rawEvidence, reference: { ...fields.rawEvidence.reference, referenceId: "raw.receipt-2" } },
+  });
+  const requirements = casePack.coverageContract.requirements.map((item) =>
+    item.requirementId === "requirement.receipt" ? { ...item, checkpointRequirement: "required", maxCheckpointAgeSeconds: 3_600 } : item);
+  const { contractDigest: _contract, ...contract } = casePack.coverageContract;
+  const coverageContract = sealEvidenceCoverageContract({ ...contract, requirements });
+  const { casePackDigest: _pack, ...rest } = casePack;
+  const desk = createCaseDeskView({
+    casePack: createMandateBoundCasePack({ ...rest, coverageContract, protocolEvidence: [...rest.protocolEvidence, late] }),
+    anchors: { ...anchors, coverageContractDigest: coverageContract.contractDigest },
+  });
+  const row = requirement(desk, "receipt");
+  assert.equal(row.status, "missing");
+  assert.equal(desk.records.find((item) => item.envelopeId === "envelope.receipt-2").suppliedDigest, null);
+  assert.match(row.explanation, /^The record is present, but its source checkpoint/u);
 });
 
 test("an unreadable review date is reported and never treated as a verdict", () => {
