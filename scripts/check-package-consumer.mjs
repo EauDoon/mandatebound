@@ -86,6 +86,24 @@ syncBuiltinESMExports();
   assert.equal(JSON.parse(node([cli, "casepack", "verify", "--input", invocationPath])).ok, true);
   assert.equal(JSON.parse(node([cli, "case-report", "--input", invocationPath])).result.valid, true);
 
+  // A sample feeds the next command, and the installed package can serve its desk page.
+  const samplePath = join(consumer, "sample.json");
+  writeFileSync(samplePath, node([cli, "sample", "altered-checkout"]));
+  assert.match(node([cli, "case-report", samplePath, "--format", "text"], 3), /conflicting/u);
+  writeFileSync(join(consumer, "desk.mjs"), `
+import { createApiServer } from ${JSON.stringify(manifest.name)};
+const server = createApiServer({ desk: true });
+const { url } = await server.listen();
+try {
+  for (const path of ["/", "/desk.css", "/desk.js", "/desk/samples.json"]) {
+    const response = await fetch(url + path);
+    if (response.status !== 200 || (await response.text()) === "") throw new Error("Desk did not serve " + path);
+  }
+} finally { await server.close(); }
+`);
+  const desk = spawnSync(process.execPath, ["desk.mjs"], { cwd: consumer, env, encoding: "utf8", timeout: 30_000 });
+  assert.equal(desk.status, 0, `installed desk failed: ${desk.stderr.slice(0, 500)}`);
+
   // Move the handoff to a different directory; replay uses neither generated keys nor creator state.
   mkdirSync(join(consumer, "reviewer"));
   copyFileSync(invocationPath, join(consumer, "reviewer/case.json"));

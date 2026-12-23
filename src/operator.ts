@@ -65,6 +65,10 @@ const ACTIONS: Record<CasePackStatus, string> = {
   unknown: "Establish the missing trust or verification context before relying on this evidence.",
 };
 
+export function actionForStatus(status: CasePackStatus): string {
+  return ACTIONS[status];
+}
+
 export function triageReport(report: MandateBoundCaseReport): CaseTriageItem[] {
   const statuses: [string, CasePackStatus][] = Object.entries(report.status)
     .filter(([area]) => area !== "sourceTruth") as [string, CasePackStatus][];

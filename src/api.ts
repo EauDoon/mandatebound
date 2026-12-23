@@ -8,6 +8,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { isIP, type AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
 import { TextDecoder } from "node:util";
 import type {
   AppealEvent,
@@ -16,8 +17,12 @@ import type {
   EvaluationInput,
   LiabilityDecision,
 } from "./domain.js";
+import { CASEPACK_INPUT_LIMITS, CasePackInputError, parseCasePackInvocation, type CasePackInvocation } from "./casepack-input.js";
+import { createCaseDeskView } from "./desk.js";
+import { isDeskPath, loadDeskAsset, loadDeskSamples } from "./desk-assets.js";
 import { assertEvaluationInput, EvaluationInputError } from "./evaluation-input.js";
 import { DEFAULT_STRICT_JSON_LIMITS, parseStrictJson, StrictJsonError } from "./strict-json.js";
+import { createCaseReport, renderCaseReportHtml } from "./report.js";
 import type { DecisionAppealStore } from "./store.js";
 import { MemoryStore, StoreError } from "./store.js";
 import { validateArtifact } from "./validation.js";
@@ -74,6 +79,11 @@ export function createDefaultPlatformEngine(): PlatformEngine {
 
 export interface ApiLimits {
   readonly maxBodyBytes: number;
+  /** Cap for the CasePack routes, whose documents carry the raw evidence. */
+  readonly maxCasePackBodyBytes: number;
+  readonly maxCasePackJsonDepth: number;
+  readonly maxCasePackJsonNodes: number;
+  readonly maxCasePackJsonStringBytes: number;
   readonly maxConcurrentRequests: number;
   readonly maxJsonDepth: number;
   readonly maxJsonNodes: number;
@@ -88,6 +98,10 @@ export interface ApiLimits {
 
 export const DEFAULT_API_LIMITS: ApiLimits = Object.freeze({
   maxBodyBytes: DEFAULT_STRICT_JSON_LIMITS.maxBytes,
+  maxCasePackBodyBytes: CASEPACK_INPUT_LIMITS.maxBytes,
+  maxCasePackJsonDepth: CASEPACK_INPUT_LIMITS.maxDepth,
+  maxCasePackJsonNodes: CASEPACK_INPUT_LIMITS.maxNodes,
+  maxCasePackJsonStringBytes: CASEPACK_INPUT_LIMITS.maxBytes,
   maxConcurrentRequests: 16,
   maxJsonDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
   maxJsonNodes: DEFAULT_STRICT_JSON_LIMITS.maxNodes,
@@ -114,6 +128,8 @@ export interface CreateApiServerOptions {
   readonly engine?: PlatformEngine;
   readonly host?: string;
   readonly port?: number;
+  /** Also serve the evidence desk page and its synthetic samples. Off by default. */
+  readonly desk?: boolean;
   readonly limits?: Partial<ApiLimits>;
   readonly logger?: (event: ApiLoggerEvent) => void;
 }
@@ -192,12 +208,24 @@ function resolveLimits(overrides: Partial<ApiLimits> | undefined): ApiLimits {
       }
     }
   }
-  const merged = { ...DEFAULT_API_LIMITS, ...overrides };
+  // A host that set a general cap keeps it on the CasePack routes unless it
+  // names a CasePack cap as well.
+  const merged = {
+    ...DEFAULT_API_LIMITS,
+    ...(overrides?.maxBodyBytes === undefined ? {} : { maxCasePackBodyBytes: overrides.maxBodyBytes }),
+    ...(overrides?.maxJsonDepth === undefined ? {} : { maxCasePackJsonDepth: overrides.maxJsonDepth }),
+    ...(overrides?.maxJsonNodes === undefined ? {} : { maxCasePackJsonNodes: overrides.maxJsonNodes }),
+    ...overrides,
+  };
   const limits: ApiLimits = {
     ...merged,
     maxJsonStringBytes: Math.min(
       overrides?.maxJsonStringBytes ?? merged.maxBodyBytes,
       merged.maxBodyBytes,
+    ),
+    maxCasePackJsonStringBytes: Math.min(
+      overrides?.maxCasePackJsonStringBytes ?? overrides?.maxJsonStringBytes ?? merged.maxCasePackBodyBytes,
+      merged.maxCasePackBodyBytes,
     ),
   };
   for (const [name, value] of Object.entries(limits)) {
@@ -276,9 +304,10 @@ export function isLoopbackAddress(host: string): boolean {
   return mapped !== undefined && isIpv4Loopback(mapped);
 }
 
-function hostHeaderFor(host: string, port: number): string {
-  const displayHost = isIP(host) === 6 ? `[${host.toLowerCase()}]` : host.toLowerCase();
-  return `${displayHost}:${port}`;
+export function hostHeaderFor(host: string, port: number): string {
+  const displayHost = isIP(host) === 6 ? `[${host}]` : host;
+  // Clients send the URL form: no default port, and one spelling of each IPv6 address.
+  return new URL(`http://${displayHost}:${port}`).host;
 }
 
 export interface LocalRequestBoundaryFailure {
@@ -317,6 +346,20 @@ function setCommonHeaders(response: ServerResponse): void {
   response.setHeader("cache-control", "no-store");
   response.setHeader("x-content-type-options", "nosniff");
   response.setHeader("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+}
+
+/** The desk page loads its own script and style and talks only to this origin. */
+const DESK_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+  + "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+function sendText(response: ServerResponse, contentType: string, body: string, policy?: string): void {
+  setCommonHeaders(response);
+  if (policy !== undefined) response.setHeader("content-security-policy", policy);
+  response.setHeader("referrer-policy", "no-referrer");
+  response.statusCode = 200;
+  response.setHeader("content-type", contentType);
+  response.setHeader("content-length", Buffer.byteLength(body));
+  response.end(body);
 }
 
 function sendJson(response: ServerResponse, status: number, value: unknown): void {
@@ -499,6 +542,22 @@ function evaluationInput(value: Record<string, unknown>): EvaluationInput {
   }
 }
 
+async function readCasePack(request: IncomingMessage, limits: ApiLimits): Promise<CasePackInvocation> {
+  const value = await readJsonBody(request, {
+    ...limits,
+    maxBodyBytes: limits.maxCasePackBodyBytes,
+    maxJsonStringBytes: limits.maxCasePackJsonStringBytes,
+    maxJsonDepth: limits.maxCasePackJsonDepth,
+    maxJsonNodes: limits.maxCasePackJsonNodes,
+  });
+  try {
+    return parseCasePackInvocation(value);
+  } catch (error) {
+    if (error instanceof CasePackInputError) throw new PlatformError(error.code, 422, error.message, { cause: error });
+    throw error;
+  }
+}
+
 function appealEvent(value: unknown): AppealEvent {
   const result = validateArtifact<AppealEvent>("appeal_event", value);
   if (!result.ok) {
@@ -575,7 +634,11 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
   let expectedHostHeader: string | undefined;
   let expectedOrigin: string | undefined;
 
+  // Browsers open spare connections. Node ends idle ones that served a request,
+  // but one that never sent anything would hold close() until the client left.
+  const unused = new Set<Duplex>();
   const server = createServer(async (request, response) => {
+    unused.delete(request.socket);
     const requestId = randomUUID();
     if (expectedHostHeader === undefined || expectedOrigin === undefined) {
       sendProblem(response, 503, "ALB_BOUNDARY_UNAVAILABLE", "The loopback request boundary is unavailable.", requestId);
@@ -628,6 +691,28 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
         const report = await engine.verifyEvidenceBundle(bundle);
         sendJson(response, 200, report);
         return;
+      }
+      if (method === "POST" && path === "/v1/casepacks/assess") {
+        sendJson(response, 200, createCaseDeskView(await readCasePack(request, limits)));
+        return;
+      }
+      if (method === "POST" && path === "/v1/casepacks/report") {
+        const { casePack, anchors } = await readCasePack(request, limits);
+        const html = renderCaseReportHtml(createCaseReport(casePack, anchors));
+        sendText(response, "text/html; charset=utf-8", html,
+          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox");
+        return;
+      }
+      if (options.desk === true && method === "GET") {
+        const asset = await loadDeskAsset(path);
+        if (asset !== undefined) {
+          sendText(response, asset.contentType, asset.body, DESK_POLICY);
+          return;
+        }
+        if (path === "/desk/samples.json") {
+          sendJson(response, 200, loadDeskSamples());
+          return;
+        }
       }
       if (method === "POST" && path === "/v1/evaluations") {
         const rawInput = objectValue(await readJsonBody(request, limits));
@@ -684,11 +769,14 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
         || path === "/v1/evaluations"
         || path === "/v1/appeals"
         || path === "/v1/simulations"
+        || path === "/v1/casepacks/assess"
+        || path === "/v1/casepacks/report"
         || appealEventsMatch !== null
         ? "POST"
         : path === "/healthz"
           || path === "/readyz"
           || path === "/openapi.json"
+          || (options.desk === true && isDeskPath(path))
           || decisionMatch !== null
           || appealMatch !== null
           ? "GET"
@@ -725,15 +813,18 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
     const value = server.address();
     if (value === null || typeof value === "string") return undefined;
     const address = value as AddressInfo;
-    const isIpv6 = address.family === "IPv6" || (address.family as unknown) === 6;
-    const displayHost = isIpv6 ? `[${address.address}]` : address.address;
-    return { host: address.address, port: address.port, url: `http://${displayHost}:${address.port}` };
+    return { host: address.address, port: address.port, url: `http://${hostHeaderFor(address.address, address.port)}` };
   }
 
   function setBoundary(address: ApiAddress): void {
     expectedHostHeader = hostHeaderFor(address.host, address.port);
     expectedOrigin = `http://${expectedHostHeader}`;
   }
+
+  server.on("connection", (socket) => {
+    unused.add(socket);
+    socket.once("close", () => unused.delete(socket));
+  });
 
   return {
     server,
@@ -763,6 +854,7 @@ export function createApiServer(options: CreateApiServerOptions = {}): ApiServer
       if (server.listening) {
         await new Promise<void>((resolve, reject) => {
           server.close((error) => error === undefined ? resolve() : reject(error));
+          for (const socket of unused) socket.destroy();
         });
       }
       await store.close();

@@ -32,6 +32,7 @@ The trusted core assumes:
 - CasePack coverage is relative to caller-pinned declared sources and windows; source truth and global completeness remain unestablished
 - imported revocation snapshots are reported evidence, not authenticated revocation facts
 - the reference API is local development infrastructure, not a production security boundary; it binds only to loopback and rejects non-loopback peers, mismatched Host headers, and foreign Origins (exact rules in the [CLI reference](docs/CLI.md#serve)), but it has no production authentication, TLS, tenant isolation, or DDoS controls
+- the evidence desk is a page on that same loopback service, served only by the `desk` command; it treats every case file as hostile text, loads nothing from another origin and stores nothing, and a report that contains an unescaped value or a request to another host is a vulnerability
 
 The engine, CasePack verifier, and UCP/AP2 adapter perform no built-in live key, schema, policy, DID, DNS, revocation, timestamp, profile, or network resolution. The AP2 dispute resolver can invoke caller-supplied retrieval adapters, but the caller owns their transport authentication, authorization, privacy, and retention controls.
 
@@ -57,7 +58,7 @@ The repository contains no tracked private keys. Simulator and test keys are gen
 
 These controls run in CI and in `.github/workflows/release.yml`:
 
-- Dependencies are exact-version locked, and `npm ci --ignore-scripts` installs them without lifecycle scripts in every documented install, packaging, CI and release command.
+- Dependencies are exact-version locked, and `npm ci --ignore-scripts` installs them without lifecycle scripts in every documented checkout, CI and release command. A direct install from GitHub, such as `npx github:EauDoon/mandatebound`, runs one script: this repository's `prepare`, which compiles the TypeScript source.
 - `npm run verify` must pass on the tagged source before anything is packed. It runs the version agreement check, lint, the license and advisory gates (both fail closed without a dependency tree), type checking, the coverage-gated test suite and the package check.
 - The package check rejects any packed path outside an explicit allowlist, any key, environment, log, source-map or archive file, and any packed file whose content holds a PEM private-key block. It reports only the offending path.
 - Verification and packing run in a job with read-only repository access and no OIDC or attestation scopes. A separate job, which installs nothing and runs no repository code, re-checks the files against their SHA-256 checksums, attests the tarball's provenance and its SPDX SBOM, and uploads them to the GitHub Release.

@@ -133,6 +133,14 @@ test("UCP request verifier enforces signed components, raw ECDSA, and idempotent
   const valid = verifyUcpRequestEvidence(request);
   assert.equal(valid.upstreamValid, true, JSON.stringify(valid.issues));
   assert.equal(valid.evidenceEligible, true);
+  assert.equal(valid.value.profileId, "ucp-2026-04-08-rest+ap2-mandates-0.2.0");
+  assert.equal(
+    verifyUcpRequestEvidence({ ...request, ucpVersion: "2026-08-25" }).value.profileId,
+    "ucp-2026-08-25-rest+ap2-mandates-0.2.0",
+  );
+  const unpinnedRelease = verifyUcpRequestEvidence({ ...request, ucpVersion: "2027-01-01" });
+  assert.equal(unpinnedRelease.value, null);
+  assert.equal(unpinnedRelease.issues[0].code, "UCP_VERSION_UNSUPPORTED");
   assert.equal(valid.value.replayStatus, "new");
   assert.deepEqual(
     parseUcpSignatureInput(signatureInput).components,

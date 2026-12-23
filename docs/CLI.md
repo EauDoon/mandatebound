@@ -23,8 +23,13 @@ guides with worked examples are linked from each section.
   is written to stderr as one JSON line with `"level": "error"`. Messages never
   reflect paths, input values or exception text.
 - `--format json` is accepted everywhere JSON is the output. Only
-  `case-report`, `ap2-dispute render`, `ap2-dispute packet`,
+  `case-report`, `simulate`, `desk`, `help`, `ap2-dispute render`, `ap2-dispute packet`,
   `operator queue` and [`operator bottlenecks`](EVIDENCE_OPERATIONS.md#cross-case-collection-bottlenecks) offer other formats.
+- `--format text` prints a plain-language summary for a person to read. On an
+  interactive terminal `help` and `desk` use it without being asked. Color
+  appears only on a terminal and never when `NO_COLOR` is set. Scripts that read
+  stdout through a pipe always get JSON unless they ask for something else.
+- A reader that closes the pipe early, such as `head`, ends the command quietly.
 
 ### Input limits
 
@@ -42,6 +47,42 @@ canonical bound plus the surrounding JSON. An `ap2-dispute batch` document
 holds every Pack it re-verifies, so the cap applies to their total size. External evidence for `review` is
 also capped at 1 MiB of decoded bytes. `operator audit` reads a store snapshot
 of at most 32 MiB, 100,000 records and 1 MiB per record.
+
+## Try it
+
+### desk
+
+Serves the [evidence desk](DESK.md), a browser page over the same verifier, in
+the foreground until it is stopped. It takes the `--host` and `--port` options of
+[`serve`](#serve), with the same loopback rules, and keeps no store. Once
+listening it prints the address to open. With `--format json` the address is
+`result.url`.
+
+### sample
+
+Prints one synthetic input document, so every other command can be tried
+without evidence of your own. The keys behind a sample exist only in memory, so
+each run prints different digests. The document is printed bare, without the
+`{"ok", "result"}` wrapper, and goes straight into the command that reads it:
+
+| Name | Shows | Read by |
+| --- | --- | --- |
+| `complete` | Every required record present and matching | `case-report`, `casepack verify`, `operator` |
+| `missing-receipt` | A required payment receipt that was never supplied | same |
+| `altered-checkout` | A checkout file that differs from the sealed digest | same |
+| `late-receipt` | A receipt captured after its window closed | same |
+| `bytes-not-supplied` | A sealed reference with no file to compare | same |
+| `expired-delegation` | Matching records, with the agent's authority ended | same |
+| `batch` | All six cases in one document | `operator batch`, `operator queue`, `operator dossier` |
+| `evaluation` | A complete evaluation case | `preview`, `decide` |
+| `bundle` | A native evidence bundle | `verify` |
+
+An unknown name exits 3 with `ALB_SAMPLE_UNKNOWN`.
+
+```bash
+mandatebound sample altered-checkout | mandatebound case-report --format text
+mandatebound sample batch | mandatebound operator queue --format csv
+```
 
 ## Native evidence and policy
 
@@ -188,7 +229,7 @@ or comparable, otherwise 3. Raw evidence in `anchors.rawEvidence` is encoded as
 `{referenceId, bytesBase64}` with canonical standard base64 of at most 8 MiB of
 text per entry and 1,024 entries. See [V1.1 profile](V1_1.md).
 
-`case-report` reads `{casePack, anchors}` and renders `--format json`, `html`,
+`case-report` reads `{casePack, anchors}` and renders `--format json`, `text`, `html`,
 `markdown`, `csv`, `findings-csv` or `envelopes-csv`. Exit 0 for a valid report, 3 otherwise; the report is
 printed either way. HTML and Markdown include native-bundle verification,
 verified-entry counts and whether trust was checked. Both preserve per-envelope

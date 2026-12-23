@@ -20,7 +20,12 @@ import {
   type CasePackVerificationAnchors,
   type MandateBoundCasePack,
 } from "./casepack.js";
-import { MAX_RAW_EVIDENCE_REFERENCES } from "./casepack/primitives.js";
+import {
+  CASEPACK_INPUT_LIMITS,
+  CasePackInputError,
+  parseCasePackInvocation,
+  type CasePackInvocation,
+} from "./casepack-input.js";
 import {
   diffMandateBoundCasePacks,
   unpackMandateBoundCasePack,
@@ -44,6 +49,7 @@ import {
   type PackAp2DisputeEvidenceInput,
 } from "./ap2-dispute.js";
 import { isSha256Digest } from "./canonical.js";
+import { renderCaseReportText, renderHelpText, renderSimulationText, textStyle, type TextStyle } from "./cli-text.js";
 import { getConformanceStatement } from "./conformance.js";
 import { assertEvaluationInput, EvaluationInputError } from "./evaluation-input.js";
 import type {
@@ -75,7 +81,8 @@ import { auditJsonlStore } from "./store-audit.js";
 import { planCaseCollection, summarizeCaseSources, createCaseCaptureTimeline, traceCaseMappings, inspectCaseCheckpoints, inspectCaseValidityWindows, findCaseContentReuse, findBatchCollectionBottlenecks, budgetCollectionSearches, renderCollectionBottlenecksCsv, summarizeBatchFindings, compareCaseBatches } from "./operator-evidence.js";
 import type { StoreCheckpoint } from "./store.js";
 import { ReviewInputError, reviewExternalEvidence } from "./review.js";
-import { SIMULATION_SCENARIOS, simulateScenario } from "./simulator.js";
+import { buildSampleCase, encodeCasePackInvocation, isSampleCaseName, SAMPLE_CASES } from "./samples.js";
+import { buildScenario, SIMULATION_SCENARIOS, simulateScenario } from "./simulator.js";
 import { DEFAULT_STRICT_JSON_LIMITS, parseStrictJson, StrictJsonError } from "./strict-json.js";
 import type { DecisionAppealStore } from "./store.js";
 import { JsonlStore, MemoryStore, StoreError } from "./store.js";
@@ -168,11 +175,6 @@ const VALUE_OPTIONS = new Set([
 const FLAG_OPTIONS = new Set(["--help", "--version", "--collection"]);
 const MAX_CLI_INPUT_BYTES = 4 * 1024 * 1024;
 const MAX_AP2_CLI_INPUT_BYTES = 17 * 1024 * 1024;
-const MAX_CASEPACK_CLI_INPUT_BYTES = 17 * 1024 * 1024;
-const CASEPACK_CLI_JSON_LIMITS = Object.freeze({
-  maxDepth: 48,
-  maxNodes: 250_000,
-});
 /**
  * The JSON document budgets each command family reads with, as documented in
  * docs/CLI.md. A document's string values share its byte cap; depth and node
@@ -185,7 +187,7 @@ export const CLI_INPUT_LIMITS = Object.freeze({
     maxDepth: DEFAULT_STRICT_JSON_LIMITS.maxDepth,
     maxNodes: DEFAULT_STRICT_JSON_LIMITS.maxNodes,
   }),
-  casepack: Object.freeze({ maxBytes: MAX_CASEPACK_CLI_INPUT_BYTES, ...CASEPACK_CLI_JSON_LIMITS }),
+  casepack: CASEPACK_INPUT_LIMITS,
   dispositionReview: Object.freeze({ maxBytes: 35 * 1024 * 1024, maxDepth: 50, maxNodes: 510_000 }),
   choiceHandoffReview: Object.freeze({ maxBytes: 53 * 1024 * 1024, maxDepth: 52, maxNodes: 770_000 }),
   ap2Dispute: Object.freeze({
@@ -195,6 +197,9 @@ export const CLI_INPUT_LIMITS = Object.freeze({
   }),
 });
 const SIMULATE_SCENARIOS: readonly string[] = Object.freeze(["all", ...SIMULATION_SCENARIOS]);
+const SAMPLE_NAMES: readonly string[] = Object.freeze([
+  ...SAMPLE_CASES.map((item) => item.name), "batch", "evaluation", "bundle",
+]);
 const SERVE_UNAVAILABLE_CODES: ReadonlySet<string> = new Set(["EADDRINUSE", "EADDRNOTAVAIL", "EACCES"]);
 const STORE_LOCKED_MESSAGE =
   "Store already has a writer. If no MandateBound process is using it, remove the stale .lock file next to the store.";
@@ -207,7 +212,6 @@ const VERSION_FIELDS = Object.freeze({
   engineVersion: ENGINE_VERSION,
   ap2PackFormatRelease: AP2_DISPUTE_FORMAT_RELEASE,
 });
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 // One list per subcommand family: the dispatcher validates against it and
 // --help prints it, so the two cannot drift apart.
 const CASEPACK_ACTIONS = Object.freeze(["build", "verify", "unpack", "diff"] as const);
@@ -232,6 +236,8 @@ const OPERATOR_ACTIONS = Object.freeze([
   "compare-register-copies", "choose-register-copy", "verify-register-choice", "review-choice-handoff",
 ] as const);
 const CLI_COMMANDS = Object.freeze([
+  { name: "desk", summary: "Open the evidence desk, a browser page served from this computer" },
+  { name: "sample", summary: "Print a synthetic case file to try the other commands with" },
   { name: "verify", summary: "Verify a native evidence bundle" },
   { name: "decide", summary: "Evaluate a case and persist the policy result" },
   { name: "preview", summary: "Evaluate a native case without creating or writing a store" },
@@ -278,7 +284,7 @@ const CLI_EXIT_HELP = Object.freeze(Object.fromEntries(
   ]),
 ));
 const CLI_USAGE =
-  "mandatebound <verify|decide|preview|explain|appeal|replay|simulate|review|serve|casepack|policy|case-report|ap2-dispute|verifiable-intent|conformance|operator> [--input PATH] [--format json|html|markdown|csv|findings-csv|envelopes-csv]";
+  "mandatebound <desk|sample|verify|decide|preview|explain|appeal|replay|simulate|review|serve|casepack|policy|case-report|ap2-dispute|verifiable-intent|conformance|operator> [--input PATH] [--format json|text|html|markdown|csv|findings-csv|envelopes-csv]";
 const CLI_INPUT_HELP =
   "JSON commands read one document from --input PATH, a positional path, or stdin (-). Empty documents are rejected. Interactive terminals require an explicit path instead of implicit stdin.";
 
@@ -327,6 +333,15 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     positionals.push(argument);
   }
   return { ...(command === undefined ? {} : { command }), positionals, options };
+}
+
+function isTerminal(stream: object): boolean {
+  return "isTTY" in stream && stream.isTTY === true;
+}
+
+function styleFor(stream: object): TextStyle {
+  // https://no-color.org: any non-empty value turns color off.
+  return textStyle(isTerminal(stream) && !process.env["NO_COLOR"]);
 }
 
 function writeJson(stream: Pick<Writable, "write">, value: unknown): void {
@@ -401,7 +416,8 @@ async function readInput(
 }
 
 function readCasePackInput(pathValue: string | undefined, stdin: Readable): Promise<unknown> {
-  return readInput(pathValue, stdin, MAX_CASEPACK_CLI_INPUT_BYTES, CASEPACK_CLI_JSON_LIMITS);
+  const { maxBytes, maxDepth, maxNodes } = CASEPACK_INPUT_LIMITS;
+  return readInput(pathValue, stdin, maxBytes, { maxDepth, maxNodes });
 }
 
 function decodeDispositionSource(value: unknown) {
@@ -620,87 +636,16 @@ function requireSubcommandInput(
   return { action, ...(path === undefined ? {} : { path }) };
 }
 
-function decodeBase64(value: unknown): Uint8Array {
-  if (
-    typeof value !== "string"
-    || value.length === 0
-    || value.length > MAX_CLI_INPUT_BYTES * 2
-    || !BASE64_PATTERN.test(value)
-  ) {
-    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Encoded evidence bytes are invalid.");
-  }
-  const bytes = Buffer.from(value, "base64");
-  if (bytes.toString("base64") !== value) {
-    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "Encoded evidence bytes are invalid.");
-  }
-  return bytes;
-}
-
-function decodeCasePackAnchors(value: unknown): CasePackVerificationAnchors {
-  const record = asObject(value);
-  if (
-    !hasExactKeys(
-      record,
-      ["asOf", "coveragePolicyDigest", "coverageContractDigest"],
-      ["externalTrustSnapshotDigest", "rawEvidence"],
-    )
-    || typeof record["asOf"] !== "string"
-    || typeof record["coveragePolicyDigest"] !== "string"
-    || typeof record["coverageContractDigest"] !== "string"
-    || (
-      record["externalTrustSnapshotDigest"] !== undefined
-      && typeof record["externalTrustSnapshotDigest"] !== "string"
-    )
-  ) {
-    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "CasePack anchors are invalid.");
-  }
-  let rawEvidence: { readonly referenceId: string; readonly bytes: Uint8Array }[] | undefined;
-  if (record["rawEvidence"] !== undefined) {
-    if (!Array.isArray(record["rawEvidence"]) || record["rawEvidence"].length > MAX_RAW_EVIDENCE_REFERENCES) {
-      throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "CasePack raw evidence is invalid.");
+/** The shared decoder's messages are fixed and never echo input. */
+function decodeCasePackInvocation(value: unknown): CasePackInvocation {
+  try {
+    return parseCasePackInvocation(value);
+  } catch (error) {
+    if (error instanceof CasePackInputError) {
+      throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, error.message, { cause: error });
     }
-    rawEvidence = record["rawEvidence"].map((item) => {
-      const entry = asObject(item);
-      if (
-        !hasExactKeys(entry, ["referenceId", "bytesBase64"])
-        || typeof entry["referenceId"] !== "string"
-      ) {
-        throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "CasePack raw evidence is invalid.");
-      }
-      return {
-        referenceId: entry["referenceId"],
-        bytes: decodeBase64(entry["bytesBase64"]),
-      };
-    });
+    throw error;
   }
-  return {
-    asOf: record["asOf"],
-    coveragePolicyDigest: record["coveragePolicyDigest"] as CasePackVerificationAnchors["coveragePolicyDigest"],
-    coverageContractDigest: record["coverageContractDigest"] as CasePackVerificationAnchors["coverageContractDigest"],
-    ...(typeof record["externalTrustSnapshotDigest"] === "string"
-      ? {
-          externalTrustSnapshotDigest:
-            record["externalTrustSnapshotDigest"] as NonNullable<
-              CasePackVerificationAnchors["externalTrustSnapshotDigest"]
-            >,
-        }
-      : {}),
-    ...(rawEvidence === undefined ? {} : { rawEvidence }),
-  };
-}
-
-function decodeCasePackInvocation(value: unknown): {
-  readonly casePack: unknown;
-  readonly anchors: CasePackVerificationAnchors;
-} {
-  const record = asObject(value);
-  if (!hasExactKeys(record, ["casePack", "anchors"])) {
-    throw new CliError("ALB_CLI_INPUT", CLI_EXIT.INVALID, "CasePack command input is invalid.");
-  }
-  return {
-    casePack: record["casePack"],
-    anchors: decodeCasePackAnchors(record["anchors"]),
-  };
 }
 
 function buildCasePack(value: unknown): MandateBoundCasePack {
@@ -748,8 +693,15 @@ export async function runCli(
   let ownedStore: DecisionAppealStore | undefined;
   try {
     const args = parseArgs(argv);
-    if (args.command === "help" || args.options["help"] === true) {
-      assertOutputFormat(args, ["json"]);
+    const personReading = isTerminal(stdout) && args.options["format"] === undefined;
+    const bareInvocation = args.command === undefined && Object.keys(args.options).length === 0;
+    if (args.command === "help" || args.options["help"] === true || (bareInvocation && personReading)) {
+      if (personReading || assertOutputFormat(args, ["json", "text"]) === "text") {
+        stdout.write(renderHelpText({
+          releaseVersion: RELEASE_VERSION, commands: CLI_COMMANDS, exitCodes: CLI_EXIT_HELP,
+        }, styleFor(stdout)));
+        return bareInvocation ? CLI_EXIT.USAGE : CLI_EXIT.SUCCESS;
+      }
       writeJson(stdout, {
         ok: true,
         result: {
@@ -759,6 +711,7 @@ export async function runCli(
           commands: CLI_COMMANDS,
           input: CLI_INPUT_HELP,
           scenarios: SIMULATE_SCENARIOS,
+          samples: SAMPLE_NAMES,
           exitCodes: CLI_EXIT_HELP,
         },
       });
@@ -861,8 +814,29 @@ export async function runCli(
         writeJson(stdout, { ok: replay.issues.length === 0, result: replay });
         return replay.issues.length === 0 ? CLI_EXIT.SUCCESS : CLI_EXIT.CONFLICT;
       }
-      case "simulate": {
+      case "sample": {
         assertOutputFormat(args, ["json"]);
+        assertAllowedOptions(args, []);
+        const name = args.positionals[0];
+        if (name === undefined || args.positionals.length > 1) {
+          throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE,
+            `Sample requires one name. Expected one of: ${SAMPLE_NAMES.join(", ")}.`);
+        }
+        if (!SAMPLE_NAMES.includes(name)) {
+          throw new CliError("ALB_SAMPLE_UNKNOWN", CLI_EXIT.INVALID,
+            `Unknown sample. Expected one of: ${SAMPLE_NAMES.join(", ")}.`);
+        }
+        // The document itself, not an {ok, result} envelope: it is the input
+        // the other commands read, so it must work when saved or piped.
+        writeJson(stdout, isSampleCaseName(name) ? encodeCasePackInvocation(buildSampleCase(name))
+          : name === "batch" ? {
+              cases: SAMPLE_CASES.map((item) => ({ id: item.name, ...encodeCasePackInvocation(buildSampleCase(item.name)) })),
+            }
+          : name === "bundle" ? buildScenario("principal").bundle : buildScenario("principal").input);
+        return CLI_EXIT.SUCCESS;
+      }
+      case "simulate": {
+        const format = assertOutputFormat(args, ["json", "text"]);
         assertAllowedOptions(args, ["scenario"]);
         if (args.positionals.length > 1) {
           throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Simulate accepts one scenario.");
@@ -880,7 +854,8 @@ export async function runCli(
           );
         }
         const result = await simulateScenario(scenario);
-        writeJson(stdout, { ok: true, result });
+        if (format === "text") stdout.write(renderSimulationText(result, styleFor(stdout)));
+        else writeJson(stdout, { ok: true, result });
         return CLI_EXIT.SUCCESS;
       }
       case "review": {
@@ -901,11 +876,16 @@ export async function runCli(
         if (result.verdict === "conflicting") return CLI_EXIT.CONFLICT;
         return CLI_EXIT.INVALID;
       }
+      case "desk":
       case "serve": {
-        assertOutputFormat(args, ["json"]);
-        assertAllowedOptions(args, ["store", "host", "port"]);
+        const desk = args.command === "desk";
+        const format = assertOutputFormat(args, desk ? ["json", "text"] : ["json"]);
+        // The desk stores nothing, so it takes no store to lock.
+        assertAllowedOptions(args, desk ? ["host", "port"] : ["store", "host", "port"]);
         if (args.positionals.length !== 0) {
-          throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Serve does not accept an input path.");
+          throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, desk
+            ? "Desk does not accept an input path. Open case files from the page."
+            : "Serve does not accept an input path.");
         }
         // Validate the bind before opening, and so locking, a store.
         const host = typeof args.options["host"] === "string" ? args.options["host"] : "127.0.0.1";
@@ -913,7 +893,7 @@ export async function runCli(
           throw new CliError(
             "ALB_CLI_USAGE",
             CLI_EXIT.USAGE,
-            "Serve binds only to a loopback IP literal such as 127.0.0.1 or ::1.",
+            `${desk ? "Desk" : "Serve"} binds only to a loopback IP literal such as 127.0.0.1 or ::1.`,
           );
         }
         const port = parsePort(args.options["port"]);
@@ -925,13 +905,22 @@ export async function runCli(
             engine,
             host,
             port,
+            desk,
           });
           io.onServer?.(server);
           if (io.signal !== undefined) {
             io.signal.addEventListener("abort", () => { void server?.close(); }, { once: true });
           }
           const address = await server.listen();
-          writeJson(stdout, { ok: true, result: { status: "listening", host: address.host, port: address.port } });
+          if (desk && (personReading || format === "text")) {
+            const style = styleFor(stdout);
+            stdout.write(`Evidence desk: ${style.bold(`${address.url}/`)}\n${style.dim(
+              "Open that address in a browser on this computer. Press Ctrl+C to stop.")}\n`);
+          } else {
+            writeJson(stdout, { ok: true, result: {
+              status: "listening", host: address.host, port: address.port, ...(desk ? { url: `${address.url}/` } : {}),
+            } });
+          }
           return CLI_EXIT.SUCCESS;
         } catch (error) {
           if (server !== undefined) await server.close().catch(() => undefined);
@@ -1008,11 +997,12 @@ export async function runCli(
       }
       case "case-report": {
         assertAllowedOptions(args, ["input"]);
-        const format = assertOutputFormat(args, ["json", "html", "markdown", "csv", "findings-csv", "envelopes-csv"]);
+        const format = assertOutputFormat(args, ["json", "text", "html", "markdown", "csv", "findings-csv", "envelopes-csv"]);
         const input = await readCasePackInput(requireSingleInput(args), stdin);
         const decoded = decodeCasePackInvocation(input);
         const report = createCaseReport(decoded.casePack, decoded.anchors);
-        if (format === "html") stdout.write(renderCaseReportHtml(report));
+        if (format === "text") stdout.write(renderCaseReportText(report, styleFor(stdout)));
+        else if (format === "html") stdout.write(renderCaseReportHtml(report));
         else if (format === "markdown") stdout.write(renderCaseReportMarkdown(report));
         else if (format === "csv") stdout.write(renderCaseCoverageCsv(report));
         else if (format === "findings-csv") stdout.write(renderCaseFindingsCsv(report));
@@ -1537,6 +1527,13 @@ export function closeServerOnSignals(
 }
 
 if (isCliEntrypoint(process.argv[1])) {
+  // A reader such as `head` may close the pipe early. That ends the output,
+  // and is not a failure to report with a stack trace.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EPIPE") throw error;
+    });
+  }
   // A signal that lands while serve is still starting must not be overwritten
   // by the command's own success code when runCli settles afterwards.
   let stoppedWith: number | undefined;

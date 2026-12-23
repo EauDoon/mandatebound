@@ -10,6 +10,24 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+- `mandatebound desk` serves the evidence desk, a browser page over the CasePack verifier. It draws each required record against its capture window, compares sealed and supplied digests, re-checks an edited copy or another review date, opens your own case files and downloads a printable report. It listens on loopback only and stores nothing.
+
+- `mandatebound sample NAME` prints a synthetic input document for every kind of command: six cases with one cause each, a batch, an evaluation case and a native bundle.
+
+- `--format text` gives `case-report`, `simulate`, `desk` and `help` a plain-language view. On an interactive terminal, `help` and a bare `mandatebound` use it. Output through a pipe stays JSON.
+
+- The reference API adds `POST /v1/casepacks/assess` and `POST /v1/casepacks/report`. Their size, depth, node and string limits follow `case-report`; a host that lowered the general limits keeps those on the new routes. The library exports `createCaseDeskView`, the sample builders and the CasePack input decoder.
+
+- The UCP adapter pins UCP 2026-08-25 as a second release, chosen by the caller with `ucpVersion`. The default stays 2026-04-08. The TypeScript types of `profileId` and `ucpVersion` in the UCP profile and request results now cover both releases.
+
+- The HTML case report opens with the finding in plain language and has a new layout for screen, dark mode and paper. Its area names and statuses are now readable words.
+
+- Fixed: installing from Git produced a package without its compiled files or binaries. A `prepare` script now builds them.
+
+- Fixed: raw evidence above about 3 MiB in a CasePack document failed with an internal error, although the limit is 8 MiB of base64 for each entry.
+
+- Fixed: a reader that closed the pipe early, such as `head`, made the CLI crash with a stack trace.
+
 - Budget whole case reviews and identify individual changed evidence references in batch comparisons.
 
 - Group missing evidence by content and plan collection work under a search limit.

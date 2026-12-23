@@ -9,7 +9,7 @@ import type {
   VerifiedUcpRequestEvidence,
 } from "./types.js";
 import type { Sha256Digest } from "../domain.js";
-import { UCP_AP2_EVIDENCE_PROFILE } from "./profile.js";
+import { ucpEvidenceProfile } from "./profile.js";
 import { UcpAp2ParseError } from "./parse-error.js";
 import {
   decodeBase64,
@@ -262,6 +262,14 @@ export function verifyUcpRequestEvidence(
   input: UcpRequestEvidenceInput,
 ): InteropVerification<VerifiedUcpRequestEvidence> {
   const issues: InteropIssue[] = [];
+  const pinned = ucpEvidenceProfile(input.ucpVersion);
+  if (pinned === undefined) {
+    return finish<VerifiedUcpRequestEvidence>(null, [upstreamIssue(
+      "UCP_VERSION_UNSUPPORTED",
+      "ucpVersion",
+      "The requested UCP version has no pinned evidence profile",
+    )]);
+  }
   let parsed: ParsedUcpSignatureInput;
   let headers: ReadonlyMap<string, string>;
   let algorithm: UcpHttpAlgorithm = "ES256";
@@ -427,7 +435,7 @@ export function verifyUcpRequestEvidence(
   );
 
   const value: VerifiedUcpRequestEvidence = Object.freeze({
-    profileId: UCP_AP2_EVIDENCE_PROFILE.id,
+    profileId: pinned.id,
     operation,
     keyId: parsed.keyId,
     algorithm,

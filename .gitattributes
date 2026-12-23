@@ -10,6 +10,9 @@
 # Text types we know are text: declare them so normalization never depends on
 # a content guess. `text eol=lf` is what a CRLF checkout would rewrite.
 *.cff text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.js text eol=lf
 *.json text eol=lf
 *.md text eol=lf
 *.mjs text eol=lf
