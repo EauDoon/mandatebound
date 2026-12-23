@@ -397,10 +397,10 @@ test("AP2 Evidence Pack runs pack, independent verify, and metadata-only render"
 });
 
 // Frozen golden Pack written by the released 1.2.0 code: dist/ built from tag
-// v1.2.0 (commit b2ca2c590ad972c9123d7c544d91097b1ced4589) packed the output of
+// v1.2.0 (commit 4879a5948df43a4593a81c97690b0f5b2aea05f8) packed the output of
 // that tag's own makeFixture() and makePackInput() test helpers. One change was
 // made to the helper input: the Checkout Mandate carries iat and exp, which
-// main has required of delegated payloads since fc27d70, after 1.2.0. The data
+// main has required of delegated payloads since 97a3821, after 1.2.0. The data
 // is synthetic and holds public JWKs only. Never regenerate this file: it proves
 // that the package release label never invalidates a 1.2.0 Pack whose evidence
 // still passes the current resolution gates.
@@ -409,7 +409,7 @@ const GOLDEN_PACK_DIGEST = "sha256:92cc19732acb486ce65af9232d4e328cb2be3d6f2624a
 
 // Frozen Pack written the same way by the same released 1.2.0 code, from the
 // tag's unmodified helpers: its delegated Checkout Mandate payload has no exp.
-// The 1.2.0 verifier reports it verified. Since fc27d70 the resolution gate
+// The 1.2.0 verifier reports it verified. Since 97a3821 the resolution gate
 // requires delegated expiry, so it now verifies as unresolved while its digest
 // and anchor still check out. Never regenerate this file either: it pins the
 // upgrade behavior the CHANGELOG documents for retained 1.2.0 Packs.
@@ -428,7 +428,7 @@ const GOLDEN_PACK_REPORT_DIGEST = "sha256:6b2033cd2e76937364814b9f870d73e7dfad42
 const NO_DELEGATED_EXP_PACK_REPORT_DIGEST = "sha256:161f92e7be5b771b9c54f87bd5799a699f3b9bb3916cff5750706d42dec1c4b5";
 
 // Frozen Pack written by the released 2.0.0 code: dist/ built from tag v2.0.0
-// (commit 32d525618e23678f86c754e4a536e4d094988a1b) packed the output of
+// (commit dc6567f0f06811405bca3ba5a4f3d9e9b0d09b21) packed the output of
 // test/ap2-dispute-fixture.mjs. Its open Checkout Mandate places the allowed
 // merchant and the acceptable item behind selectively disclosable array
 // placeholders; the matching element of each is revealed and one decoy element

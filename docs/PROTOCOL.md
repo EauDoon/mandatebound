@@ -20,7 +20,7 @@ schema and engine identifiers stay unchanged: this corrects an implementation
 regression, not the normative profile. The verifier accepts only those canonical
 bytes. It never retries the escaped form under the same `RFC8785` proof header.
 
-Commit `c60c75c66cef6c7b59cf5b1b51df5c4dd489b8bd` introduced the regression.
+Commit `9bbdbbef597dabdc60a706022a5bb2d270898b51` introduced the regression.
 Artifacts produced by that commit and its descendants before this correction
 can contain digests and signatures over escaped separator bytes. Those builds,
 like the released 1.2.0 and the corrected builds made before 2.0.0, report
