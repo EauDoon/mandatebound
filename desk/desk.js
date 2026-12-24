@@ -587,7 +587,7 @@
     if (recorded !== null) {
       byId("open").replaceChildren(
         h("p", null, "This page replays recorded results. To check your own files, run the desk on your computer:"),
-        h("pre", null, "npx github:EauDoon/mandatebound desk"));
+        h("pre", null, "npx --allow-git=root github:EauDoon/mandatebound desk"));
     }
     try {
       let list = recorded?.samples;

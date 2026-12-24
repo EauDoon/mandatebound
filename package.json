@@ -126,8 +126,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
-    "fast-check": "4.11.0",
-    "typescript": "7.0.2"
+    "fast-check": "5.0.1",
+    "typescript": "7.1.2"
   },
   "overrides": {
     "fast-uri": "^3.1.9"

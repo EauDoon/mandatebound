@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 // Importing the helper also pins the global fast-check seed for this file.
 import { FAST_CHECK_SEED } from "./fast-check-seed.mjs";
 import { createEvidenceBundle, verifyEvidenceBundle } from "../dist/bundle.js";
