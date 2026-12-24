@@ -18,6 +18,11 @@ in [Protocol v1](docs/PROTOCOL.md).
 - Filter outstanding requirements with `case-report --format outstanding`.
 - Compare requirement statuses and match counts with `case-report --format text --compare FILE`.
 
+### Changed
+
+- The recorded desk page shows a start command that also works on npm 12.
+- Build with TypeScript 7.1.2 and test with fast-check 5.0.1. The compiled package behaves the same.
+
 ## [2.2.0] - 2026-12-23
 
 This release adds the evidence desk, a browser page that shows which record in a
