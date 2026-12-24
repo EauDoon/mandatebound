@@ -12,6 +12,9 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ### Added
 
+- Plan whole reviews over several rounds with `operator queue --round-budgets`.
+- Compute the minimum uniform task budget with `operator queue --finish-in`.
+
 - Filter outstanding requirements with `case-report --format outstanding`.
 - Compare requirement statuses and match counts with `case-report --format text --compare FILE`.
 
