@@ -166,6 +166,7 @@ const VALUE_OPTIONS = new Set([
   "--scenario",
   "--input",
   "--format",
+  "--compare",
   "--expected-pack-digest",
   "--category",
   "--expected-receipt-digest",
@@ -249,7 +250,7 @@ const CLI_COMMANDS = Object.freeze([
   { name: "serve", summary: "Listen on loopback with the reference API" },
   { name: "casepack", summary: "Build, verify, unpack, or diff a CasePack", actions: CASEPACK_ACTIONS },
   { name: "policy", summary: "Validate, test, or diff a policy pack", actions: POLICY_ACTIONS },
-  { name: "case-report", summary: "Render CasePack reports, coverage CSV, findings-csv or envelopes-csv" },
+  { name: "case-report", summary: "Render reports, outstanding records or coverage changes with --compare" },
   {
     name: "ap2-dispute",
     summary: "Resolve, pack, verify, render, batch-verify, reconcile or packet AP2 dispute evidence",
@@ -284,7 +285,7 @@ const CLI_EXIT_HELP = Object.freeze(Object.fromEntries(
   ]),
 ));
 const CLI_USAGE =
-  "mandatebound <desk|sample|verify|decide|preview|explain|appeal|replay|simulate|review|serve|casepack|policy|case-report|ap2-dispute|verifiable-intent|conformance|operator> [--input PATH] [--format json|text|html|markdown|csv|findings-csv|envelopes-csv]";
+  "mandatebound <desk|sample|verify|decide|preview|explain|appeal|replay|simulate|review|serve|casepack|policy|case-report|ap2-dispute|verifiable-intent|conformance|operator> [--input PATH] [--format json|text|outstanding|html|markdown|csv|findings-csv|envelopes-csv]";
 const CLI_INPUT_HELP =
   "JSON commands read one document from --input PATH, a positional path, or stdin (-). Empty documents are rejected. Interactive terminals require an explicit path instead of implicit stdin.";
 
@@ -996,12 +997,21 @@ export async function runCli(
         return report.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
       }
       case "case-report": {
-        assertAllowedOptions(args, ["input"]);
-        const format = assertOutputFormat(args, ["json", "text", "html", "markdown", "csv", "findings-csv", "envelopes-csv"]);
+        assertAllowedOptions(args, ["input", "compare"]);
+        const format = assertOutputFormat(args, ["json", "text", "outstanding", "html", "markdown", "csv", "findings-csv", "envelopes-csv"]);
+        const compare = args.options["compare"];
+        if (compare !== undefined && (format !== "text" || compare === "-" || !compare)) {
+          throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Use --compare with a reference file and --format text.");
+        }
         const input = await readCasePackInput(requireSingleInput(args), stdin);
         const decoded = decodeCasePackInvocation(input);
         const report = createCaseReport(decoded.casePack, decoded.anchors);
-        if (format === "text") stdout.write(renderCaseReportText(report, styleFor(stdout)));
+        if (typeof compare === "string") {
+          const other = decodeCasePackInvocation(await readCasePackInput(compare, stdin));
+          const reference = createCaseReport(other.casePack, other.anchors);
+          stdout.write(renderCaseReportText(report, styleFor(stdout), reference));
+        } else if (format === "outstanding") stdout.write(renderCaseReportText(report, styleFor(stdout), "outstanding"));
+        else if (format === "text") stdout.write(renderCaseReportText(report, styleFor(stdout)));
         else if (format === "html") stdout.write(renderCaseReportHtml(report));
         else if (format === "markdown") stdout.write(renderCaseReportMarkdown(report));
         else if (format === "csv") stdout.write(renderCaseCoverageCsv(report));

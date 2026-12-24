@@ -93,10 +93,49 @@ const AREA_LABELS: Readonly<Record<keyof MandateBoundCaseReport["status"], strin
   sourceTruth: "Records are true",
 };
 
-export function renderCaseReportText(report: MandateBoundCaseReport, style: TextStyle): string {
+type CoverageView = "all" | "outstanding" | MandateBoundCaseReport;
+
+function coverageLines(report: MandateBoundCaseReport, style: TextStyle, view: CoverageView): string[] {
+  const unavailable = "  Not available. The assessment could not read them.";
+  if (typeof view !== "string") {
+    const heading = [style.bold("Required record changes"),
+      style.dim(`Compared with ${safe(view.casePackId ?? "Unidentified CasePack")} as of ${safe(view.assessedAt)}`),
+      style.dim("Matched by requirement ID only. Case identity may differ.")];
+    if ((!view.valid && !view.coverage.length) || (!report.valid && !report.coverage.length)) {
+      return [...heading, unavailable];
+    }
+    const before = new Map(view.coverage.map((item) => [item.requirementId, item]));
+    const after = new Map(report.coverage.map((item) => [item.requirementId, item]));
+    if (before.size !== view.coverage.length || after.size !== report.coverage.length) {
+      return [...heading, "  Comparison unavailable. Requirement IDs repeat."];
+    }
+    const rows: string[] = [];
+    const describe = (item: MandateBoundCaseReport["coverage"][number] | undefined) =>
+      item ? `${styledStatus(item.status, 0, style)} (${item.matchedEnvelopes} matched)` : "absent from report";
+    for (const id of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+      const left = before.get(id);
+      const right = after.get(id);
+      if (left?.status !== right?.status || left?.matchedEnvelopes !== right?.matchedEnvelopes) {
+        rows.push(`  ${safe(id)}  ${describe(left)} -> ${describe(right)}`);
+      }
+    }
+    return [...heading, ...(rows.length ? rows : ["  No changes in requirement coverage."])];
+  }
+  const items = view === "all" ? report.coverage : report.coverage.filter((item) =>
+    item.status !== "satisfied" && item.status !== "not_applicable");
+  const width = Math.max(0, ...items.map((item) => item.requirementId.length));
+  const heading = view === "all" ? "Required records" : "Outstanding required records";
+  if (!report.coverage.length) return [style.bold(heading), report.valid ? "  None declared." : unavailable];
+  return [style.bold(heading), ...(items.length ? items.map((item) =>
+    `  ${safe(item.requirementId).padEnd(width)}  ${styledStatus(item.status, 14, style)}  ${item.matchedEnvelopes} matched`)
+    : ["  None among assessed requirements."])];
+}
+
+export function renderCaseReportText(
+  report: MandateBoundCaseReport, style: TextStyle, view: CoverageView = "all",
+): string {
   const areas = Object.keys(AREA_LABELS) as (keyof typeof AREA_LABELS)[];
   const areaWidth = Math.max(...areas.map((area) => AREA_LABELS[area].length));
-  const requirementWidth = Math.max(0, ...report.coverage.map((item) => item.requirementId.length));
   return [
     `${style.bold(safe(report.casePackId ?? "Unidentified CasePack"))}  ${report.valid
       ? style.good("evidence verified") : style.warn("needs review")}`,
@@ -105,11 +144,7 @@ export function renderCaseReportText(report: MandateBoundCaseReport, style: Text
     style.bold("Checks"),
     ...areas.map((area) => `  ${AREA_LABELS[area].padEnd(areaWidth)}  ${styledStatus(report.status[area], 0, style)}`),
     "",
-    style.bold("Required records"),
-    ...(report.coverage.length === 0
-      ? [report.valid ? "  None declared." : "  Not available. The assessment could not read them."]
-      : report.coverage.map((item) =>
-        `  ${safe(item.requirementId).padEnd(requirementWidth)}  ${styledStatus(item.status, 14, style)}  ${item.matchedEnvelopes} matched`)),
+    ...coverageLines(report, style, view),
     "",
     style.bold("Findings"),
     ...(report.findings.length === 0 ? ["  None."] : report.findings.flatMap((item) => [

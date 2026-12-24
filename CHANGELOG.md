@@ -10,6 +10,11 @@ in [Protocol v1](docs/PROTOCOL.md).
 
 ## [Unreleased]
 
+### Added
+
+- Filter outstanding requirements with `case-report --format outstanding`.
+- Compare requirement statuses and match counts with `case-report --format text --compare FILE`.
+
 ## [2.2.0] - 2026-12-23
 
 This release adds the evidence desk, a browser page that shows which record in a
