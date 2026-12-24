@@ -229,7 +229,25 @@ or comparable, otherwise 3. Raw evidence in `anchors.rawEvidence` is encoded as
 `{referenceId, bytesBase64}` with canonical standard base64 of at most 8 MiB of
 text per entry and 1,024 entries. See [V1.1 profile](V1_1.md).
 
-`case-report` reads `{casePack, anchors}` and renders `--format json`, `text`, `html`,
+To read just the requirements that need attention, use `--format outstanding`.
+It omits satisfied and inapplicable rows. It keeps all case checks, findings
+and the assessment limits visible.
+
+To compare coverage, run the following commands on synthetic cases.
+
+```sh
+mandatebound sample complete > reference.json
+mandatebound sample altered-checkout | mandatebound case-report --format text --compare reference.json
+```
+
+The reference must be a file. The comparison lists changes in status or
+match count, including IDs appearing in only one report. It uses exact
+requirement IDs across potentially different cases. Missing assessment
+data and duplicate IDs make a comparison unavailable. Checks, findings
+and the exit code describe the current case. Each input uses the same
+CasePack limits as a single report.
+
+`case-report` reads `{casePack, anchors}` and renders `--format json`, `text`, `outstanding`, `html`,
 `markdown`, `csv`, `findings-csv` or `envelopes-csv`. Exit 0 for a valid report, 3 otherwise; the report is
 printed either way. HTML and Markdown include native-bundle verification,
 verified-entry counts and whether trust was checked. Both preserve per-envelope
