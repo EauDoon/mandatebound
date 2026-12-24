@@ -269,6 +269,21 @@ Read `deferred` and `additionalTasksForNext` to size the next review.
 A budget of zero defers every case needing work. The plan changes neither
 verification results nor exit codes. It does not estimate time.
 
+Use `--round-budgets 5,4,8` to plan three rounds with different task
+limits. Each round starts with the first waiting review. If it cannot
+fit, the round stops. Spare slots expire. The JSON `roundPlan` lists each
+round's selected cases, planned tasks, remaining slots and the final
+deferred cases.
+
+Use `--finish-in 3` to ask which uniform task limit will cover the queue in
+three rounds. The result adds `minimumTasksPerRound`. For cases costing
+4, 4, 2, 3 and 2 tasks in that order, five slots per round leave one case
+waiting. Six fit the queue in groups of 4, 6 and 5 tasks.
+
+Choose one planning option per command and use JSON. Both round options
+accept 1 to 100 rounds. Budgets are comma-separated nonnegative integers.
+No plan marks work complete or changes the queue's exit status.
+
 For each comparable retained case, `operator batch-diff` lists
 `rawEvidenceChanges` by reference ID. An addition has no earlier metadata,
 a removal has no later metadata and a replacement shows both digests and

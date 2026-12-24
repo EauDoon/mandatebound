@@ -328,6 +328,10 @@ applicable, 5 when the chain is `ineligible` or verified with `violated` or
 
 ## operator
 
+Use `operator queue --round-budgets 5,4,8` to allocate reviews across rounds
+or `operator queue --finish-in 3` to find the smallest uniform task budget.
+Both require JSON output. See [review work planning](EVIDENCE_OPERATIONS.md#allocate-review-work-and-inspect-changes).
+
 Actions: `triage`, `checklist`, `batch`, `compare`, `audit`, `inventory`,
 `queue`, `coverage-diff`, `envelope-diff`, `finding-diff`, `anchor-diff`,
 `receipt`, `receipt-verify`, `collect`, `sources`, `timeline`, `lineage`,

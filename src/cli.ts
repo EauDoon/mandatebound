@@ -68,7 +68,7 @@ import {
   createCaseReport, renderCaseReportHtml, renderCaseReportMarkdown,
   renderCaseCoverageCsv, renderCaseFindingsCsv, renderCaseEnvelopesCsv,
 } from "./report.js";
-import { assessCases, budgetCaseReviews, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, isCaseAssessmentId, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
+import { MAX_ASSESSMENT_CASES, planReviewRounds, assessCases, budgetCaseReviews, compareCaseAssessments, createEvidenceChecklist, createCaseReviewQueue, isCaseAssessmentId, renderCaseReviewQueueCsv, triageCase } from "./operator.js";
 import { createCrossCaseDossier, inventoryCaseEvidence, compareCaseCoverage, compareCaseEnvelopes, compareCaseFindings, compareCaseAnchorContext, createAssessmentReceipt, verifyAssessmentReceipt } from "./operator-review.js";
 import { chooseRegisterCopy, compareRegisterCopies, reviewChoiceHandoff, verifyRegisterChoice } from "./register-choice.js";
 import { acknowledgeEvidenceChanges, reviewEvidenceChanges, verifyEvidenceAcknowledgment } from "./evidence-change-review.js";
@@ -171,6 +171,8 @@ const VALUE_OPTIONS = new Set([
   "--category",
   "--expected-receipt-digest",
   "--task-budget",
+  "--round-budgets",
+  "--finish-in",
   "--max-searches",
 ]);
 const FLAG_OPTIONS = new Set(["--help", "--version", "--collection"]);
@@ -563,6 +565,28 @@ function assertOutputFormat(args: ParsedArgs, allowed: readonly string[]): strin
     throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Requested output format is not supported.");
   }
   return resolved;
+}
+
+function reviewRounds(args: ParsedArgs, format: string): number | number[] | undefined {
+  const budgets = args.options["round-budgets"];
+  const count = args.options["finish-in"];
+  if (budgets === undefined && count === undefined) return undefined;
+  if (format !== "json" || args.options["task-budget"] !== undefined ||
+    (budgets !== undefined && count !== undefined)) {
+    throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE, "Choose one queue planning option and use JSON output.");
+  }
+  if (typeof count === "string" && /^[1-9][0-9]*$/.test(count) && Number(count) <= MAX_ASSESSMENT_CASES) {
+    return Number(count);
+  }
+  if (typeof budgets === "string") {
+    const items = budgets.split(",");
+    if (items.length <= MAX_ASSESSMENT_CASES &&
+      items.every(item => /^(0|[1-9][0-9]*)$/.test(item) && Number.isSafeInteger(Number(item)))) {
+      return items.map(Number);
+    }
+  }
+  throw new CliError("ALB_CLI_USAGE", CLI_EXIT.USAGE,
+    `Use 1 to ${MAX_ASSESSMENT_CASES} rounds and nonnegative integer task budgets.`);
 }
 
 function assertAllowedOptions(args: ParsedArgs, allowed: readonly string[]): void {
@@ -1205,7 +1229,7 @@ export async function runCli(
         const invocation = requireSubcommandInput(args, OPERATOR_ACTIONS);
         assertAllowedOptions(args, invocation.action === "audit" || invocation.action.startsWith("custody-") ? ["input", "store"]
           : invocation.action === "dossier" ? ["input", "collection"]
-          : invocation.action === "queue" ? ["input", "task-budget"]
+          : invocation.action === "queue" ? ["input", "task-budget", "round-budgets", "finish-in"]
           : invocation.action === "bottlenecks" ? ["input", "max-searches"]
           : invocation.action === "receipt-verify" ? ["input", "expected-receipt-digest"] : ["input"]);
         const format = assertOutputFormat(args, ["queue", "bottlenecks"].includes(invocation.action) ? ["json", "csv"] : ["json"]);
@@ -1414,6 +1438,7 @@ export async function runCli(
           }
           const cases = decodeNamedCases(input["cases"], "cases");
           if (invocation.action === "queue") {
+            const rounds = reviewRounds(args, format);
             const budget = args.options["task-budget"];
             if (budget !== undefined && (format !== "json" || typeof budget !== "string" || !/^(0|[1-9][0-9]*)$/.test(budget)
               || !Number.isSafeInteger(Number(budget)))) {
@@ -1421,7 +1446,9 @@ export async function runCli(
             }
             const queue = createCaseReviewQueue(cases);
             if (format === "csv") stdout.write(renderCaseReviewQueueCsv(queue));
-            else writeJson(stdout, { ok: queue.valid, result: budget === undefined ? queue
+            else if (rounds !== undefined) {
+              writeJson(stdout, { ok: queue.valid, result: { ...queue, roundPlan: planReviewRounds(queue, rounds) } });
+            } else writeJson(stdout, { ok: queue.valid, result: budget === undefined ? queue
               : { ...queue, taskBudget: budgetCaseReviews(queue, Number(budget)) } });
             return queue.valid ? CLI_EXIT.SUCCESS : CLI_EXIT.INVALID;
           }

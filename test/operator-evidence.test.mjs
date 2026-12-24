@@ -954,3 +954,35 @@ test("retained cases identify changed raw references without disclosing evidence
   const [invalid] = sdk.compareCaseBatches([before[0]], [{ ...before[0], casePack: null }]).cases;
   assert.equal(invalid.rawEvidenceChanges, null);
 });
+
+test("round budgets never skip an earlier review or split a whole case", async () => {
+  const value = input();
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const cases = [named("c", value.anchors.rawEvidence.slice(0, 1)), named("a", value.anchors.rawEvidence), named("b", [])];
+  const { code, body } = await cli("queue", { cases }, "--round-budgets", "4,0,5,3");
+  assert.equal(code, 3);
+  const { roundPlan, ...queue } = body.result;
+  assert.deepEqual(queue, (await cli("queue", { cases })).body.result);
+  assert.deepEqual(roundPlan.rounds.map(row => row.selected.map(item => item.id)), [[], [], ["b"], []]);
+  assert.deepEqual(roundPlan.rounds.map(row => row.remaining), [4, 0, 0, 3]);
+  assert.deepEqual(roundPlan.deferred.map(row => row.id), ["c"]);
+  for (const opts of [["--round-budgets", "1,,2"], ["--round-budgets", "1,-2"], ["--finish-in", "0"],
+    ["--finish-in", "101"], ["--finish-in", "3", "--task-budget", "8"],
+    ["--round-budgets", "0", "--finish-in", "2"], ["--round-budgets", "1", "--format", "csv"]]) {
+    assert.equal((await cli("queue", { cases }, ...opts)).code, 2);
+  }
+});
+
+test("minimum uniform round capacity accounts for indivisible reviews and ready cases", async () => {
+  const value = input();
+  const named = (id, rawEvidence) => ({ ...value, id, anchors: { ...value.anchors, rawEvidence } });
+  const cases = [named("a", []), named("b", []), named("c", value.anchors.rawEvidence.slice(0, 1))];
+  const plan = async (rows, count) => (await cli("queue", { cases: rows }, "--finish-in", String(count))).body.result.roundPlan;
+  const two = await plan(cases, 2);
+  assert.equal(two.minimumTasksPerRound, 9);
+  assert.deepEqual(two.rounds.map(row => row.plannedTasks), [5, 9]);
+  assert.deepEqual(two.deferred, []);
+  assert.equal((await plan(cases, 1)).minimumTasksPerRound, 14);
+  assert.equal((await plan(cases, 5)).minimumTasksPerRound, 5);
+  assert.equal((await plan([named("ready", value.anchors.rawEvidence)], 2)).minimumTasksPerRound, 0);
+});

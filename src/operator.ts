@@ -160,6 +160,39 @@ export function budgetCaseReviews(queue: ReturnType<typeof createCaseReviewQueue
     additionalTasksForNext: deferred[0] ? deferred[0].tasks - remaining : 0 };
 }
 
+/** Assign whole reviews without changing priority or carrying unused slots into later rounds. */
+export function planReviewRounds(queue: ReturnType<typeof createCaseReviewQueue>, request: number | number[]) {
+  const work = budgetCaseReviews(queue, 0).deferred;
+  function allocate(limits: number[]) {
+    let next = 0;
+    const rounds = limits.map((limit, index) => {
+      const start = next;
+      let remaining = limit;
+      for (const item of work.slice(start)) {
+        if (item.tasks > remaining) break;
+        remaining -= item.tasks;
+        next++;
+      }
+      return { round: index + 1, limit, plannedTasks: limit - remaining, remaining,
+        selected: work.slice(start, next) };
+    });
+    return { rounds, deferred: work.slice(next) };
+  }
+  if (Array.isArray(request)) return allocate(request);
+
+  // The longest fitting prefix leaves the least work for later rounds.
+  // Once a uniform limit fits, any larger limit fits as well.
+  let lower = 0;
+  let upper = work.reduce((sum, item) => sum + item.tasks, 0);
+  const uniform = (limit: number) => allocate(Array.from({ length: request }, () => limit));
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (uniform(middle).deferred.length) lower = middle + 1;
+    else upper = middle;
+  }
+  return { minimumTasksPerRound: lower, ...uniform(lower) };
+}
+
 /** Presentation only; rows include ready cases even when they have no tasks. */
 export function renderCaseReviewQueueCsv(queue: ReturnType<typeof createCaseReviewQueue>): string {
   const rows: (string | number)[][] = [["id", "casePackDigest", "assessedAt", "verification", "priority", "kind", "item", "status", "action", "legalEffect"]];
